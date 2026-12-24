@@ -41,7 +41,7 @@ SunnyD estimates how many minutes of midday sun a person needs to synthesise a t
 ## Brand Commitments
 
 - **Name:** "SunnyD", with the tagline in use: "How long in the sun for your daily Vitamin D?" Longer descriptor: "Global Vitamin D Sun Exposure Estimator".
-- **Icon:** the sun-with-face emoji (`public/sun-with-face_playstation.png`) is part of the identity and stays.
+- **Icon:** the sun-with-face icon (`public/favicon.svg`) is part of the identity and stays.
 
 ## Evidence on Hand
 
