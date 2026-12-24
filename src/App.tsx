@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ControlPanel } from "./components/ControlPanel";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadFailure } from "./components/LoadFailure";
@@ -12,7 +12,8 @@ import { useMethodology } from "./hooks/useMethodology";
 import { MonthStepper } from "./components/MonthStepper";
 import { CompactLegend } from "./components/CompactLegend";
 import { setColorPalette } from "./model/colorScale";
-import { loadMonth, monthReady, prefetchAllMonths } from "./model/gridData";
+import { MONTH_NAMES } from "./model/months";
+import { loadMonth, monthReady, prefetchAllMonths, subscribeToGrids } from "./model/gridData";
 import type { ModelParams } from "./types";
 
 interface ClickState {
@@ -20,11 +21,6 @@ interface ClickState {
   lon: number;
   label?: string | null;
 }
-
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 const SEEN_POINT_KEY = "sunnyd_seen_point";
 
@@ -84,7 +80,9 @@ export default function App() {
   const [retryCount, setRetryCount] = useState(0);
 
   // The month on the map: the chosen one, or the last one loaded until its data arrives
-  const month = monthReady(state.month) ? state.month : loadedMonth;
+  // Subscribed, because the estimate card and the prefetch load grids too
+  const selectedReady = useSyncExternalStore(subscribeToGrids, () => monthReady(state.month));
+  const month = selectedReady ? state.month : loadedMonth;
   const paramsMonth = month ?? state.month;
   const retry = () => setRetryCount((c) => c + 1);
 
@@ -113,7 +111,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [state.month, retryCount]);
+  }, [state.month, selectedReady, retryCount]);
 
   // Recover on our own when the connection comes back
   useEffect(() => {
@@ -280,8 +278,7 @@ export default function App() {
               skinTypeChosen={state.skinTypeChosen}
               onSheetHeight={onSheetHeight}
               onSelectMonth={state.setMonth}
-              onRetryData={retry}
-              shareUrl={state.shareUrl}
+              shareUrl={() => state.shareUrl(month)}
               onClose={() => setClick(null)}
             />
           </Suspense>
@@ -310,7 +307,9 @@ export default function App() {
               aria-modal="true"
               aria-label="About SunnyD"
               className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-              onClick={() => setAboutOpen(false)}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setAboutOpen(false);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Escape") setAboutOpen(false);
               }}

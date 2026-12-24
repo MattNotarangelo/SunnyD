@@ -1,14 +1,18 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import App from './App.tsx';
 
-const grids = vi.hoisted(() => ({ ready: new Set<number>(), loadMonth: vi.fn() }));
+const grids = vi.hoisted(() => ({ ready: new Set<number>(), loadMonth: vi.fn(), listeners: new Set<() => void>() }));
 
 vi.mock('./model/gridData', () => ({
   loadMonth: grids.loadMonth,
   monthReady: (m: number) => grids.ready.has(m),
   prefetchAllMonths: () => {},
   setProgressCallback: () => {},
+  subscribeToGrids: (cb: () => void) => {
+    grids.listeners.add(cb);
+    return () => grids.listeners.delete(cb);
+  },
 }));
 const map = vi.hoisted(() => ({ broken: false }));
 vi.mock('./components/MapView', () => ({
@@ -20,9 +24,9 @@ vi.mock('./components/MapView', () => ({
 
 const tooltip = vi.hoisted(() => ({ brokenLat: null as number | null }));
 vi.mock('./components/Tooltip', () => ({
-  Tooltip: ({ lat }: { lat: number }) => {
+  Tooltip: ({ lat, shareUrl }: { lat: number; shareUrl: () => string }) => {
     if (lat === tooltip.brokenLat) throw new Error('bad point');
-    return <div data-testid="estimate">{lat}</div>;
+    return <div data-testid="estimate" data-share={shareUrl()}>{lat}</div>;
   },
 }));
 vi.mock('./components/AboutModal', () => ({
@@ -60,6 +64,24 @@ describe('App when data fails to load', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('2'));
+  });
+
+  it('shares the month on screen, and moves on once another loader fetches the chosen one', async () => {
+    window.history.replaceState(null, '', '/?month=1&lat=10&lon=10');
+    render(<App />);
+    const estimate = await screen.findByTestId('estimate');
+    grids.loadMonth.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+    await screen.findByText(/Couldn’t load February/);
+    expect(new URL(estimate.dataset.share!).searchParams.get('month')).toBe('1');
+
+    act(() => {
+      grids.ready.add(2);
+      grids.listeners.forEach((cb) => cb());
+    });
+
+    expect(screen.getByTestId('map').textContent).toBe('2');
+    expect(screen.queryByText(/Couldn’t load February/)).toBeNull();
   });
 
   it('recovers when the connection returns', async () => {
@@ -102,6 +124,7 @@ describe('App when data fails to load', () => {
     await screen.findByTestId('map');
     fireEvent.click(screen.getByRole('button', { name: /about|model|how/i }));
 
+    fireEvent.click(await screen.findByText(/Couldn’t open this page/));
     const close = await screen.findByRole('button', { name: 'Close' });
     expect(document.activeElement).toBe(close);
     fireEvent.keyDown(close, { key: 'Escape' });

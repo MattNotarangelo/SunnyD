@@ -50,6 +50,13 @@ const TOTAL_GRIDS = 24; // 12 months × 2 layers
 
 type LoadingCallback = (loaded: number, total: number, pending: number) => void;
 let onProgress: LoadingCallback | null = null;
+const listeners = new Set<() => void>();
+
+/** Calls back whenever grids start, finish or fail. Returns the unsubscribe function. */
+export function subscribeToGrids(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 /** Register a callback to observe grid loading: loaded out of 24, and how many are still in flight. */
 export function setProgressCallback(cb: LoadingCallback | null): void {
@@ -59,6 +66,7 @@ export function setProgressCallback(cb: LoadingCallback | null): void {
 }
 
 function notifyProgress(): void {
+  for (const listener of listeners) listener();
   if (!onProgress) return;
   let loaded = 0;
   for (let m = 1; m <= 12; m++) {
@@ -93,7 +101,7 @@ function isRetryable(error: unknown): boolean {
     const statusMatch = error.message.match(/\((\d+)\)$/);
     if (statusMatch) {
       const status = parseInt(statusMatch[1], 10);
-      return status >= 500;
+      return status >= 500 || status === 408 || status === 429;
     }
   }
   return false;
@@ -101,6 +109,49 @@ function isRetryable(error: unknown): boolean {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const STALL_MS = 15_000;
+const STALL_CHECK_MS = 1000;
+let lastDataAt = 0;
+
+/**
+ * Download a grid, giving up only when no grid has received data for STALL_MS.
+ * Shared across grids because the browser queues them: a slow link is not a stall.
+ */
+async function download(url: string, name: string): Promise<ArrayBuffer> {
+  const controller = new AbortController();
+  const startedAt = Date.now();
+  const watchdog = setInterval(() => {
+    if (Date.now() - Math.max(startedAt, lastDataAt) >= STALL_MS) controller.abort();
+  }, STALL_CHECK_MS);
+  try {
+    const resp = await fetch(url, { signal: controller.signal });
+    if (!resp.ok) throw new Error(`Grid fetch failed: ${name} (${resp.status})`);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const reader = resp.body?.getReader();
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      lastDataAt = Date.now();
+      chunks.push(value);
+      size += value.byteLength;
+    }
+    const out = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return out.buffer;
+  } catch (err) {
+    // A TypeError, like other network failures, so it is retried
+    if (controller.signal.aborted) throw new TypeError(`Grid download stalled: ${name}`);
+    throw err;
+  } finally {
+    clearInterval(watchdog);
+  }
 }
 
 /**
@@ -128,11 +179,7 @@ async function fetchWithRetry(url: string, layer: Layer, month: number): Promise
   let lastError: unknown;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const resp = await fetch(url);
-      if (!resp.ok) {
-        throw new Error(`Grid fetch failed: ${layer}_${month}.bin (${resp.status})`);
-      }
-      const buf = await resp.arrayBuffer();
+      const buf = await download(url, `${layer}_${month}.bin`);
       const header = buf.byteLength >= HEADER_BYTES ? parseHeader(buf) : null;
       // An HTML fallback page or undecoded file would otherwise read as real UV values
       if (!header || buf.byteLength !== HEADER_BYTES + header.nlat * header.nlon * 2) {

@@ -72,16 +72,21 @@ export function SearchBox({ onSelect }: Props) {
     onSelect(result);
   };
 
+  const highlight = (index: number) => {
+    setHighlighted(index);
+    document.getElementById(`search-option-${index}`)?.scrollIntoView({ block: "nearest" });
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     // Enter and arrows belong to the IME while it is composing (Japanese, Chinese, Korean).
     // Safari ends composition before the confirming Enter and marks it only with keyCode 229.
     if (!open || e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setHighlighted((h) => Math.max(0, Math.min(h + 1, results.length - 1)));
+      highlight(Math.max(0, Math.min(highlighted + 1, results.length - 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setHighlighted((h) => Math.max(h - 1, 0));
+      highlight(Math.max(highlighted - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (status === "error") retry();

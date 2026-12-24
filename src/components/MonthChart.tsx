@@ -1,13 +1,9 @@
 import type { MonthMinutes } from "../api/estimate";
 import { minutesToColor } from "../model/colorScale";
+import { MONTH_NAMES } from "../model/months";
 import { isAchievable, needsSupplement, SUPPLEMENT_MINUTES } from "../model/thresholds";
 
 const MONTH_INITIALS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-const FULL_MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-
 /** Top of the chart; months at or above it render full-height. */
 const SCALE_MINUTES = 180;
 const MIN_BAR_PCT = 6;
@@ -25,7 +21,7 @@ interface Props {
 }
 
 function barTitle(m: MonthMinutes): string {
-  const name = FULL_MONTHS[m.month - 1];
+  const name = MONTH_NAMES[m.month - 1];
   if (!isAchievable(m.minutes)) return `${name}: not achievable`;
   if (m.minutes > SUPPLEMENT_MINUTES) return `${name}: ${Math.round(m.minutes)} min (over ${SUPPLEMENT_MINUTES})`;
   return `${name}: ${Math.round(m.minutes)} min`;

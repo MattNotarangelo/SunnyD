@@ -50,6 +50,50 @@ describe('grid loading', () => {
     expect(monthReady(1)).toBe(true);
   });
 
+  it.each([408, 429, 503])('retries a temporary %i', async (status) => {
+    const fetch = vi.fn(async () => new Response(grid()));
+    fetch.mockResolvedValueOnce(new Response('', { status }));
+    vi.stubGlobal('fetch', fetch);
+    const { loadMonth, monthReady } = await load();
+
+    const done = loadMonth(1);
+    await vi.runAllTimersAsync();
+    await done;
+
+    expect(monthReady(1)).toBe(true);
+  });
+
+  it('fails a download that stops sending data', async () => {
+    vi.stubGlobal('fetch', (_url: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
+    const { loadMonth } = await load();
+
+    const failed = expect(loadMonth(1)).rejects.toThrow(/stalled/);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await failed;
+  });
+
+  it('lets a slow download finish while data keeps arriving', async () => {
+    const bytes = new Uint8Array(grid());
+    vi.stubGlobal('fetch', async (_url: string, { signal }: { signal: AbortSignal }) => new Response(new ReadableStream({
+      async start(controller) {
+        signal.addEventListener('abort', () => controller.error(signal.reason));
+        for (const byte of bytes) {
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+          controller.enqueue(new Uint8Array([byte]));
+        }
+        controller.close();
+      },
+    })));
+    const { loadMonth, monthReady } = await load();
+
+    const done = loadMonth(1);
+    await vi.advanceTimersByTimeAsync(bytes.length * 5000);
+    await done;
+
+    expect(monthReady(1)).toBe(true);
+  });
+
   it('reports nothing pending once a failed prefetch settles', async () => {
     vi.stubGlobal('fetch', async () => new Response('', { status: 404 }));
     const { prefetchAllMonths, setProgressCallback } = await load();

@@ -17,7 +17,7 @@ export function ColorLegend({ colorblindMode }: Props) {
       </p>
       <div className="flex items-stretch gap-2">
         <div
-          className="w-4 rounded"
+          className="w-4 forced-color-adjust-none rounded"
           style={{
             background: `linear-gradient(to bottom, ${entries.map((e) => e.color).join(", ")})`,
           }}

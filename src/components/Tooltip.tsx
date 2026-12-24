@@ -4,6 +4,7 @@ import { describeSunnyMonths, getEstimate, getMonthlyProfile, type MonthlyProfil
 import type { ModelParams } from "../types";
 import { computeMinutes, type VitDResult } from "../model/vitd";
 import { weatherExposure } from "../model/weather";
+import { MONTH_NAMES } from "../model/months";
 import { isAchievable } from "../model/thresholds";
 import { skinTypeInfo } from "../model/skinTypes";
 import { reverseGeocode } from "../api/geocode";
@@ -23,8 +24,6 @@ interface Props {
   onSheetHeight?: (px: number) => void;
   /** Tapping a month in the chart selects it. */
   onSelectMonth?: (month: number) => void;
-  /** The year view's retry also retries the month on the map. */
-  onRetryData?: () => void;
   shareUrl: () => string;
   onClose: () => void;
 }
@@ -62,11 +61,6 @@ function durationParts(minutes: number): { value: number; unit: string }[] {
   const m = total % 60;
   return m ? [{ value: h, unit: "h" }, { value: m, unit: "min" }] : [{ value: h, unit: "h" }];
 }
-
-const FULL_MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 function shortDuration(minutes: number): string {
   return `\u2248 ${durationParts(minutes).map((p) => `${p.value} ${p.unit}`).join(" ")}`;
@@ -114,7 +108,6 @@ export function Tooltip({
   skinTypeChosen,
   onSheetHeight,
   onSelectMonth,
-  onRetryData,
   shareUrl,
   onClose,
 }: Props) {
@@ -227,6 +220,12 @@ export function Tooltip({
   const monthName = new Date(2000, month - 1, 1).toLocaleString("en", { month: "long" });
   const hasProfile = profileKey === requestKey && profile !== null;
   const profileFailed = !hasProfile && profileErrorKey === requestKey;
+  useEffect(() => {
+    if (!profileFailed) return;
+    const onOnline = () => setProfileAttempt((n) => n + 1);
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [profileFailed]);
   const sunny = hasProfile ? describeSunnyMonths(profile.monthly) : null;
   const skin = skinTypeInfo(skinType);
   const exposure =
@@ -318,7 +317,7 @@ export function Tooltip({
           {sunny && (
             <p className="mt-3 text-sm leading-snug text-ink">
               Sun is enough in {sunny.label === "the whole year" ? "every month" : <span className="whitespace-nowrap">{sunny.label}</span>}
-              <span className="text-ink-muted"> &middot; best {shortDuration(sunny.best.minutes)} in {FULL_MONTH_NAMES[sunny.best.month - 1]}</span>
+              <span className="text-ink-muted"> &middot; best {shortDuration(sunny.best.minutes)} in {MONTH_NAMES[sunny.best.month - 1]}</span>
             </p>
           )}
         </div>
@@ -332,7 +331,6 @@ export function Tooltip({
               onClick={() => {
                 setProfileErrorKey("");
                 setProfileAttempt((n) => n + 1);
-                onRetryData?.();
               }}
               className="-my-2 py-2 text-amber-300 underline underline-offset-2 hover:text-amber-200"
             >

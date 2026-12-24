@@ -194,8 +194,8 @@ export function useAppState() {
 
   return {
     ...state,
-    /** Link to the current view, right even while the address bar is behind. */
-    shareUrl: () => new URL(urlFor(state), window.location.href).href,
+    /** Link to the view with `month` on screen, right even while the address bar is behind. */
+    shareUrl: (month: number) => new URL(urlFor({ ...state, month }), window.location.href).href,
     setMonth: (month: number) => update({ month }),
     setSkinType: (skinType: number) => update({ skinType, skinTypeChosen: true }),
     setCoverage: (coverage: number, coveragePreset: string | null) =>

@@ -202,7 +202,7 @@ describe('useAppState with damaged or partial input', () => {
     spy.mockRestore();
 
     expect(result.current.month).toBe(8);
-    expect(new URL(result.current.shareUrl()).searchParams.get('month')).toBe('8');
+    expect(new URL(result.current.shareUrl(8)).searchParams.get('month')).toBe('8');
     vi.advanceTimersByTime(1000);
     vi.useRealTimers();
     expect(new URLSearchParams(window.location.search).get('month')).toBe('8');

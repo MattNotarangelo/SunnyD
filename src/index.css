@@ -83,4 +83,9 @@ body,
     background: Highlight;
     color: HighlightText;
   }
+  /* Labels inside carry their own colour class */
+  [aria-pressed="true"] *,
+  input:checked + span * {
+    color: HighlightText;
+  }
 }

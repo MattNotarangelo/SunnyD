@@ -60,6 +60,18 @@ describe('SearchBox', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('scrolls the highlighted result into view', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<SearchBox onSelect={() => {}} />);
+    type('Paris');
+    await wait(300);
+
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+
+    expect(scrollIntoView).toHaveBeenCalled();
+  });
+
   it('offers a retry that keeps the query', async () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 429 }));
     render(<SearchBox onSelect={() => {}} />);
