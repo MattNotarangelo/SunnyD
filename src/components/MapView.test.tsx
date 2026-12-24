@@ -95,7 +95,7 @@ describe('MapView', () => {
     rerender(<MapView {...props} month={7} />);
     act(() => { vi.advanceTimersByTime(80); });
 
-    expect(state.map.layers).toEqual(['osm', 'sunnyd-layer', 'country-outlines', 'coastlines', 'coastlines-far']);
+    expect(state.map.layers).toEqual(['osm', 'sunnyd-layer', 'country-outlines', 'disputed-outlines', 'coastlines', 'coastlines-far']);
   });
 
   it('shows the basemap alone until a month has loaded', () => {
