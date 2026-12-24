@@ -50,7 +50,7 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
   /** A place was chosen after the locate button was pressed: that choice wins. */
   const chosenSinceLocateRef = useRef(false);
   // What the reveal effect last checked
-  const revealedRef = useRef<{ point: ClickInfo | null; inset: number; width: number }>({ point: null, inset: 0, width: 0 });
+  const revealedRef = useRef<{ point: ClickInfo | null; inset: number }>({ point: null, inset: 0 });
   const onLocateErrorRef = useRef(onLocateError);
   const focusRef = useRef<FocusTarget | null>(focus ?? null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -144,23 +144,21 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
   }, [selected, mapReady]);
 
   // Keep the selected point visible above a bottom sheet (small screens): when it is newly
-  // chosen, the screen is rotated, or the sheet grows over it. Otherwise the visitor may have
-  // panned away.
+  // chosen, or when the sheet grows over it. Otherwise the visitor may have panned away.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !selected || bottomInset <= 0) return;
 
     const reveal = () => {
       const last = revealedRef.current;
-      // Width, not height: mobile browser toolbars change the height while scrolling
-      const { clientWidth: width, clientHeight: h } = map.getContainer();
-      const rotated = last.width !== width;
-      if (rotated) map.resize(); // MapLibre's own resize may not have run yet
-      const { x, y } = map.project([selected.lon, selected.lat]);
+      const { clientWidth: w, clientHeight: h } = map.getContainer();
+      // Near the date line the map may be showing the next copy of the world
+      const lon = selected.lon + 360 * Math.round((map.getCenter().lng - selected.lon) / 360);
+      const { x, y } = map.project([lon, selected.lat]);
       const visibleAbove = (inset: number) => y >= TOP_CHROME_PX && y <= h - inset - 32;
-      const wasVisible = x >= 0 && x <= width && visibleAbove(last.inset);
-      revealedRef.current = { point: selected, inset: bottomInset, width };
-      if (!visibleAbove(bottomInset) && (last.point !== selected || rotated || wasVisible)) {
+      const wasVisible = x >= 0 && x <= w && visibleAbove(last.inset);
+      revealedRef.current = { point: selected, inset: bottomInset };
+      if (!visibleAbove(bottomInset) && (last.point !== selected || wasVisible)) {
         map.easeTo({
           center: [selected.lon, selected.lat],
           // Centre the point in the band between the top controls and the sheet
@@ -251,7 +249,8 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     });
 
     geolocate.on("error", (err: GeolocationPositionError) => {
-      if (!chosenSinceLocateRef.current) onLocateErrorRef.current(locateErrorMessage(err.code));
+      // MapLibre disables the button when blocked (1), so always explain that
+      if (err.code === 1 || !chosenSinceLocateRef.current) onLocateErrorRef.current(locateErrorMessage(err.code));
     });
 
     // Not "load": that waits for every basemap tile, so a stalled one would hold back the sun

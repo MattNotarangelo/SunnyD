@@ -21,8 +21,11 @@ export function FirstVisitHint({ onLocated }: Props) {
     if (attempt === 0) return;
     let active = true;
     const fail = (err?: GeolocationPositionError) => {
+      window.clearTimeout(timer);
       if (active) setError(locateErrorMessage(err?.code));
     };
+    // The browser's timeout doesn't cover a permission prompt left unanswered
+    const timer = window.setTimeout(() => fail(), LOCATE_TIMEOUT_MS);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         if (active) located(approximatePosition(pos));
@@ -30,8 +33,6 @@ export function FirstVisitHint({ onLocated }: Props) {
       fail,
       { timeout: LOCATE_TIMEOUT_MS },
     );
-    // The browser's timeout doesn't cover a permission prompt left unanswered
-    const timer = window.setTimeout(() => fail(), LOCATE_TIMEOUT_MS);
     return () => {
       active = false;
       window.clearTimeout(timer);

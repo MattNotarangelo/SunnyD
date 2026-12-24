@@ -67,10 +67,12 @@ describe("first visit", () => {
     expect(getCurrentPosition).toHaveBeenCalledTimes(2);
   });
 
-  it("explains that location is blocked", () => {
+  it("explains that location is blocked, and keeps saying so", () => {
+    vi.useFakeTimers();
     render(<App />);
     fireEvent.click(locateButton());
     act(() => getCurrentPosition.mock.calls[0][1]({ code: 1 }));
+    act(() => void vi.advanceTimersByTime(20_000));
     expect(screen.getByText(/allow location in your browser settings/)).toBeTruthy();
   });
 

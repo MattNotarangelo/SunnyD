@@ -20,9 +20,10 @@ const fake = vi.hoisted(() => {
     addLayer: () => {},
     isSourceLoaded: () => true,
     getCanvas: () => document.createElement("canvas"),
-    getContainer: () => ({ clientWidth: fake.width, clientHeight: 800 }),
-    resize: vi.fn(),
-    project: () => ({ x: fake.x, y: fake.y }),
+    getContainer: () => ({ clientWidth: 375, clientHeight: 800 }),
+    getCenter: () => ({ lng: fake.centerLng, lat: 0 }),
+    /** 10 px per degree, with the centre in the middle of the screen. */
+    project: ([lng]: [number, number]) => ({ x: 187 + (lng - fake.centerLng) * 10, y: fake.y }),
     touchZoomRotate: { disableRotation: () => {} },
     keyboard: { disableRotation: () => {} },
   };
@@ -30,8 +31,8 @@ const fake = vi.hoisted(() => {
     map,
     /** Screen position of the selected point. */
     y: 300,
-    x: 100,
-    width: 375,
+    centerLng: 0,
+    locateOptions: null as { positionOptions?: PositionOptions } | null,
     fire: (type: string, arg?: unknown) => [...(listeners.get(type) ?? [])].forEach((fn) => fn(arg)),
     /** MapLibre renders the locate button inside this. */
     container: null as HTMLElement | null,
@@ -48,7 +49,7 @@ vi.mock("maplibre-gl", () => ({
       return fake.map;
     },
     NavigationControl: class {},
-    GeolocateControl: class { on = fake.map.on; },
+    GeolocateControl: class { on = fake.map.on; constructor(options: typeof fake.locateOptions) { fake.locateOptions = options; } },
     Marker: class { setLngLat() { return this; } addTo() { return this; } remove() {} },
   },
 }));
@@ -61,7 +62,7 @@ const position = { coords: { latitude: 51.507351, longitude: -0.127758 } };
 const pressLocate = () => fireEvent.click(fake.container!.querySelector("button")!);
 
 beforeEach(() => {
-  Object.assign(fake, { x: 100, y: 300, width: 375 });
+  Object.assign(fake, { y: 300, centerLng: 0 });
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -123,15 +124,27 @@ it("drops a pending location once another place was chosen, even if it is closed
   expect(onLocateError).not.toHaveBeenCalled();
 });
 
-it("reveals again after rotation, but not after panning sideways", () => {
-  const { rerender } = render(<MapView {...props} selected={london} bottomInset={300} />);
+it("still explains that location is blocked after another place was chosen", () => {
+  const onLocateError = vi.fn();
+  const { rerender } = render(<MapView {...props} onLocateError={onLocateError} />);
+  pressLocate();
+  rerender(<MapView {...props} onLocateError={onLocateError} selected={lisbon} />);
+  act(() => fake.fire("error", { code: 1 }));
+  expect(onLocateError).toHaveBeenCalledWith(expect.stringMatching(/blocked/));
+});
+
+it("limits how long the locate button waits", () => {
+  render(<MapView {...props} />);
+  expect(fake.locateOptions?.positionOptions?.timeout).toBe(15_000);
+});
+
+it.each([
+  ["leaves the map alone after panning sideways", 40, london, 0],
+  ["moves for a point visible across the date line", 175, { lat: 0, lon: -175 }, 1],
+])("%s when the sheet grows", (_, centerLng, selected, moves) => {
+  fake.centerLng = centerLng;
+  const { rerender } = render(<MapView {...props} selected={selected} bottomInset={300} />);
   act(() => fake.fire("style.load"));
-
-  fake.x = -200;
-  rerender(<MapView {...props} selected={london} bottomInset={600} />);
-  expect(fake.map.easeTo).not.toHaveBeenCalled();
-
-  Object.assign(fake, { x: 300, y: 54, width: 667 });
-  rerender(<MapView {...props} selected={london} bottomInset={250} />);
-  expect(fake.map.easeTo).toHaveBeenCalledTimes(1);
+  rerender(<MapView {...props} selected={selected} bottomInset={600} />);
+  expect(fake.map.easeTo).toHaveBeenCalledTimes(moves);
 });
