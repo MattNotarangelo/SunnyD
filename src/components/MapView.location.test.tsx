@@ -124,13 +124,13 @@ it("drops a pending location once another place was chosen, even if it is closed
   expect(onLocateError).not.toHaveBeenCalled();
 });
 
-it("still explains that location is blocked after another place was chosen", () => {
+it("still explains a refusal after another place was chosen", () => {
   const onLocateError = vi.fn();
   const { rerender } = render(<MapView {...props} onLocateError={onLocateError} />);
   pressLocate();
   rerender(<MapView {...props} onLocateError={onLocateError} selected={lisbon} />);
   act(() => fake.fire("error", { code: 1 }));
-  expect(onLocateError).toHaveBeenCalledWith(expect.stringMatching(/blocked/));
+  expect(onLocateError).toHaveBeenCalledWith(expect.stringMatching(/wasn’t allowed/));
 });
 
 it("limits how long the locate button waits", () => {

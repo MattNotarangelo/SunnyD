@@ -8,8 +8,10 @@ export function approximatePosition({ coords }: Pick<GeolocationPosition, "coord
 
 /** What to tell the visitor when locating fails; `code` is GeolocationPositionError's. */
 export function locateErrorMessage(code?: number): string {
+  // 1 covers both a block and a prompt that was only closed. Reload, because MapLibre
+  // disables its button either way.
   return code === 1
-    ? "Location access is blocked. Search for a place instead, or allow location in your browser settings and reload."
+    ? "Location wasn\u2019t allowed. Search for a place, or allow location in your browser and reload."
     : "Couldn\u2019t find your location. Try again, or search for a place.";
 }
 

@@ -67,20 +67,20 @@ describe("first visit", () => {
     expect(getCurrentPosition).toHaveBeenCalledTimes(2);
   });
 
-  it("explains that location is blocked, and keeps saying so", () => {
+  it("explains that location was not allowed, and keeps saying so", () => {
     vi.useFakeTimers();
     render(<App />);
     fireEvent.click(locateButton());
     act(() => getCurrentPosition.mock.calls[0][1]({ code: 1 }));
     act(() => void vi.advanceTimersByTime(20_000));
-    expect(screen.getByText(/allow location in your browser settings/)).toBeTruthy();
+    expect(screen.getByText(/allow location in your browser/)).toBeTruthy();
   });
 
   it("fails when the browser has no geolocation", () => {
     Reflect.deleteProperty(navigator, "geolocation");
     render(<App />);
     fireEvent.click(locateButton());
-    expect(screen.getByText(/Couldn’t find your location/)).toBeTruthy();
+    expect(screen.getByText(/can’t share your location/)).toBeTruthy();
   });
 
   it("gives up when the permission prompt is never answered", () => {

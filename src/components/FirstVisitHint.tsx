@@ -42,7 +42,7 @@ export function FirstVisitHint({ onLocated }: Props) {
   const locate = () => {
     if (locating) return;
     if (!navigator.geolocation) {
-      setError(locateErrorMessage());
+      setError("This browser can\u2019t share your location. Search for a place instead.");
       return;
     }
     setError(null);
@@ -50,7 +50,7 @@ export function FirstVisitHint({ onLocated }: Props) {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-3 text-center shadow-lg md:absolute md:bottom-8 md:left-80 md:right-0">
+    <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-3 text-center shadow-lg md:absolute md:left-80 md:right-0 md:max-w-md">
       <p className="text-sm font-semibold text-amber-400 md:hidden">SunnyD: how long in the sun for your daily vitamin D?</p>
       <p className="text-sm text-balance text-ink">Tap anywhere on the map, or search a place, to see your number.</p>
       <button

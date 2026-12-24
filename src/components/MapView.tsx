@@ -249,7 +249,7 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     });
 
     geolocate.on("error", (err: GeolocationPositionError) => {
-      // MapLibre disables the button when blocked (1), so always explain that
+      // MapLibre disables the button on a refusal (1), so always explain that
       if (err.code === 1 || !chosenSinceLocateRef.current) onLocateErrorRef.current(locateErrorMessage(err.code));
     });
 
