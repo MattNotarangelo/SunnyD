@@ -43,6 +43,11 @@ body,
   pointer-events: none;
 }
 
+/* Map credits stay clear of the coffee button in the opposite corner */
+.maplibregl-ctrl-bottom-right {
+  max-width: calc(100% - 11rem);
+}
+
 /* Touch: pinch replaces the zoom buttons; geolocate grows to a 44px target */
 @media (pointer: coarse) {
   .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {

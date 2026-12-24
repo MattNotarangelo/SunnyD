@@ -20,14 +20,19 @@ const fake = vi.hoisted(() => {
     sources = new Map<string, { tiles: string[] }>();
     jumpTo = vi.fn();
     flyTo = vi.fn();
-    constructor() { super(); state.map = this; }
+    layers: string[];
+    constructor(options: { style: { layers: { id: string }[] } }) {
+      super();
+      this.layers = options.style.layers.map((l) => l.id);
+      state.map = this;
+    }
     addControl() {}
     getCanvas() { return this.canvas; }
     getSource(id: string) { return this.sources.get(id); }
     addSource(id: string, source: { tiles: string[] }) { this.sources.set(id, source); }
     removeSource(id: string) { this.sources.delete(id); }
-    addLayer() {}
-    removeLayer() {}
+    addLayer(layer: { id: string }, before: string) { this.layers.splice(this.layers.indexOf(before), 0, layer.id); }
+    removeLayer(id: string) { this.layers = this.layers.filter((l) => l !== id); }
     // Basemap tiles still downloading
     isStyleLoaded() { return false; }
     sunLoaded = true;
@@ -82,6 +87,15 @@ describe('MapView', () => {
     act(() => { vi.advanceTimersByTime(80); });
 
     expect(tiles()).toContain('month=7');
+  });
+
+  it('keeps place names above the sun layer when the month changes', () => {
+    const { rerender } = render(<MapView {...props} month={1} />);
+    fire('style.load');
+    rerender(<MapView {...props} month={7} />);
+    act(() => { vi.advanceTimersByTime(80); });
+
+    expect(state.map.layers).toEqual(['osm', 'sunnyd-layer', 'place-labels']);
   });
 
   it('shows the basemap alone until a month has loaded', () => {
