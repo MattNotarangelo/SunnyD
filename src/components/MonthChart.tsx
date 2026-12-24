@@ -75,7 +75,7 @@ export function MonthChart({ monthly, currentMonth, onSelectMonth }: Props) {
           className="pointer-events-none absolute left-0 right-7 border-t border-dashed border-white/40"
           style={{ bottom: `${THRESHOLD_PCT}%` }}
         >
-          <span className="absolute left-full ml-1.5 top-0 -translate-y-1/2 whitespace-nowrap text-[11px] leading-none text-gray-300">
+          <span className="absolute left-full ml-1.5 top-0 -translate-y-1/2 whitespace-nowrap text-[11px] leading-none text-ink-muted">
             2 h
           </span>
         </div>
@@ -85,7 +85,7 @@ export function MonthChart({ monthly, currentMonth, onSelectMonth }: Props) {
           const isCurrent = m.month === currentMonth;
           return (
             <span key={m.month} className="flex flex-1 flex-col items-center gap-0.5">
-              <span className={`text-[11px] leading-none ${isCurrent ? "font-semibold text-amber-400" : "text-gray-400"}`}>
+              <span className={`text-[11px] leading-none ${isCurrent ? "font-semibold text-amber-400" : "text-ink-muted"}`}>
                 {MONTH_INITIALS[m.month - 1]}
               </span>
               <span className={`h-0.5 w-3 rounded-full ${isCurrent ? "bg-amber-400" : "bg-transparent"}`} />

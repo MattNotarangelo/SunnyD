@@ -122,20 +122,20 @@ export default function App() {
 
   if (loadError) {
     return (
-      <div className="h-full flex items-center justify-center bg-gray-900 p-6" role="alert">
+      <div className="h-full flex items-center justify-center bg-surface p-6" role="alert">
         <div className="max-w-sm text-center">
-          <p className="text-lg font-semibold text-white">Couldn&rsquo;t load the sun data</p>
-          <p className="text-sm mt-2 text-gray-300">
+          <p className="text-lg font-semibold text-ink">Couldn&rsquo;t load the sun data</p>
+          <p className="text-sm mt-2 text-ink-muted">
             SunnyD needs to download this month&rsquo;s climate data. Check your connection and try again.
           </p>
-          <p className="text-xs mt-2 text-gray-400">{loadError}</p>
+          <p className="text-xs mt-2 text-ink-muted">{loadError}</p>
           <button
             onClick={() => {
               setLoadError(null);
               setReady(false);
               setRetryCount((c) => c + 1);
             }}
-            className="mt-4 min-h-11 px-4 py-2 bg-amber-500 text-gray-900 rounded hover:bg-amber-400 text-sm font-medium"
+            className="mt-4 min-h-11 px-4 py-2 bg-amber-500 text-surface rounded hover:bg-amber-400 text-sm font-medium"
           >
             Try again
           </button>
@@ -146,10 +146,10 @@ export default function App() {
 
   if (!ready) {
     return (
-      <div className="h-full flex items-center justify-center bg-gray-900">
+      <div className="h-full flex items-center justify-center bg-surface">
         <div className="text-center">
           <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-gray-300 text-sm mt-3" role="status">Loading sun data&hellip;</p>
+          <p className="text-ink-muted text-sm mt-3" role="status">Loading sun data&hellip;</p>
         </div>
       </div>
     );
@@ -163,7 +163,7 @@ export default function App() {
         <button
           onClick={() => setPanelOpen(true)}
           aria-label="Settings"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-gray-700 bg-gray-900/95 text-amber-400 shadow-lg md:hidden"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-surface/95 text-amber-400 shadow-lg md:hidden"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -220,9 +220,9 @@ export default function App() {
         bottomInset={sheetHeight}
       />
       {!click && !seenPoint && (
-        <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-gray-700 bg-gray-900/95 px-4 py-2.5 text-center shadow-lg md:absolute md:bottom-8 md:left-80 md:right-0">
+        <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-2.5 text-center shadow-lg md:absolute md:bottom-8 md:left-80 md:right-0">
           <p className="text-sm font-semibold text-amber-400 md:hidden">SunnyD: how long in the sun for your daily vitamin D?</p>
-          <p className="text-sm text-gray-200">Tap anywhere on the map, or search a place, to see your number.</p>
+          <p className="text-sm text-ink">Tap anywhere on the map, or search a place, to see your number.</p>
         </div>
       )}
       {click && (

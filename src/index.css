@@ -4,6 +4,14 @@
 @theme {
   /* Display role: the answer figure. Loaded on demand by the tooltip. */
   --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Warm neutrals */
+  --color-surface: #1f1712;
+  --color-control: #3a2d24;
+  --color-control-hover: #4a3a2f;
+  --color-line: #4a3a2f;
+  --color-ink: #faf3ea;
+  --color-ink-muted: #c9b8a6;
 }
 
 /* One focus ring for the whole app (keyboard focus only for buttons; always for text fields) */

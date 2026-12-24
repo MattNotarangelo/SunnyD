@@ -6,14 +6,14 @@ interface Props {
 
 export function Disclaimer({ text, modelVersion, onAbout }: Props) {
   return (
-    <div className="text-xs text-gray-400 border-t border-gray-700 pt-3">
+    <div className="text-xs text-ink-muted border-t border-line pt-3">
       <p>{text}</p>
-      <div className="mt-1 flex items-center justify-between text-gray-400">
+      <div className="mt-1 flex items-center justify-between text-ink-muted">
         <span>Model v{modelVersion}</span>
         {onAbout && (
           <button
             onClick={onAbout}
-            className="-m-3.5 p-3.5 text-gray-400 hover:text-amber-400 transition-colors"
+            className="-m-3.5 p-3.5 text-ink-muted hover:text-amber-400 transition-colors"
             aria-label="About SunnyD"
             title="About"
           >
