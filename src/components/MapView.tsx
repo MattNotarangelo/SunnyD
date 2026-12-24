@@ -6,6 +6,7 @@ import { registerProtocol, setModelParams } from "../model/tileProtocol";
 
 const SOURCE_ID = "sunnyd-source";
 const LAYER_ID = "sunnyd-layer";
+const OUTLINES_ID = "country-outlines";
 
 /** After the map settles, how long the sun layer gets before it is requested again. */
 const REDRAW_MS = 1500;
@@ -109,10 +110,10 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
       type: "raster",
       source: SOURCE_ID,
       paint: {
-        "raster-opacity": 0.8,
+        "raster-opacity": 0.65,
         "raster-fade-duration": 0,
       },
-    });
+    }, OUTLINES_ID);
   }, []);
 
   // Fly to a requested target (e.g. a search result or URL-shared point)
@@ -209,10 +210,58 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
             type: "raster",
             tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
             tileSize: 256,
-            attribution: "&copy; OpenStreetMap contributors",
+            attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">&copy; OpenStreetMap</a>',
           },
+          outlines: {
+            type: "vector",
+            url: "https://tiles.openfreemap.org/planet",
+            // Zoom 6 tiles split the ocean into blocks, whose edges would be drawn as coastline
+            maxzoom: 5,
+            attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">&copy; OpenMapTiles</a>',
+          },
+          // Natural Earth 1:110m coastline (public domain)
+          "coastlines-far": { type: "geojson", data: `${import.meta.env.BASE_URL}data/coastline.json` },
         },
-        layers: [{ id: "osm", type: "raster", source: "osm" }],
+        layers: [
+          { id: "osm", type: "raster", source: "osm" },
+          // The sun layer goes between the basemap and these outlines
+          {
+            id: OUTLINES_ID,
+            type: "line",
+            source: "outlines",
+            "source-layer": "boundary",
+            filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1], ["!=", ["get", "disputed"], 1]],
+            layout: { "line-join": "round" },
+            paint: { "line-color": "#000000", "line-width": 0.6 },
+          },
+          {
+            id: "disputed-outlines",
+            type: "line",
+            source: "outlines",
+            "source-layer": "boundary",
+            filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1], ["==", ["get", "disputed"], 1]],
+            paint: { "line-color": "#000000", "line-width": 0.6, "line-dasharray": [6, 4] },
+          },
+          {
+            id: "coastlines",
+            type: "line",
+            source: "outlines",
+            "source-layer": "water",
+            filter: ["==", ["get", "class"], "ocean"],
+            layout: { "line-join": "round" },
+            paint: { "line-color": "#000000", "line-width": 0.6 },
+            minzoom: 2,
+          },
+          // Below zoom 2 OpenFreeMap's ocean has an edge down the date line, which would be drawn
+          {
+            id: "coastlines-far",
+            type: "line",
+            source: "coastlines-far",
+            layout: { "line-join": "round" },
+            paint: { "line-color": "#000000", "line-width": 0.6 },
+            maxzoom: 2,
+          },
+        ],
       },
       center: [0, 20],
       zoom: 2,
