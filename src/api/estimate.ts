@@ -146,7 +146,7 @@ export function describeSunnyMonths(monthly: MonthMinutes[]): SunnyMonthsSummary
  * minutes profile and the supplement advice derived from it.
  */
 export async function getMonthlyProfile(params: {
-  /** Shown month; it and its neighbours load first. */
+  /** Chosen month; it and its neighbours load first. */
   month: number;
   signal: AbortSignal;
   lat: number;

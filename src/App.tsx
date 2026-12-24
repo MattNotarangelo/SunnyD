@@ -109,13 +109,13 @@ export default function App() {
       startedRef.current = true;
       try {
         await loadMonth(state.month);
-        if (signal.aborted) return;
-        setLoadedMonth(state.month);
-        prefetchAllMonths(state.month, signal);
+        if (!signal.aborted) setLoadedMonth(state.month);
       } catch (err) {
         console.error("Month data failed to load", err);
         if (!signal.aborted) setLoadError(true);
       }
+      // Even after a failure, so stepping to another month is still quick
+      void prefetchAllMonths(state.month, signal);
     }, startedRef.current ? MONTH_SETTLE_MS : 0);
     return () => {
       clearTimeout(timer);
@@ -272,7 +272,7 @@ export default function App() {
           />
         </Suspense>
         {firstLoad && (
-          <div className="pointer-events-none fixed inset-0 z-[5] flex items-center justify-center p-6 md:left-80">
+          <div className="pointer-events-none fixed inset-x-0 top-[7.5rem] bottom-0 z-[5] flex items-center justify-center px-6 py-2 md:top-16 md:left-80 [@media(max-height:500px)]:items-start">
             {loadError ? (
               <div className="pointer-events-auto rounded-xl border border-line bg-surface p-6 shadow-lg">{firstLoad}</div>
             ) : (
@@ -310,6 +310,7 @@ export default function App() {
               label={click.label}
               focusOnOpen={click.fromHint}
               month={month}
+              chosenMonth={state.month}
               monthNotice={monthNotice}
               modelParams={modelParams}
               coveragePreset={state.coveragePreset}

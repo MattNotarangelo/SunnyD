@@ -3,13 +3,13 @@ import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import App from './App.tsx';
 
-const grids = vi.hoisted(() => ({ ready: new Set<number>(), loadMonth: vi.fn(), listeners: new Set<() => void>() }));
+const grids = vi.hoisted(() => ({ ready: new Set<number>(), loadMonth: vi.fn(), prefetch: vi.fn(), listeners: new Set<() => void>() }));
 
 vi.mock('./model/gridData', () => ({
   MONTH_SETTLE_MS: 150,
   loadMonth: grids.loadMonth,
   monthReady: (m: number) => grids.ready.has(m),
-  prefetchAllMonths: () => {},
+  prefetchAllMonths: grids.prefetch,
   setProgressCallback: () => {},
   subscribeToGrids: (cb: () => void) => {
     grids.listeners.add(cb);
@@ -42,6 +42,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/?month=1');
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   grids.ready.clear();
+  grids.prefetch.mockClear();
   grids.loadMonth.mockReset().mockImplementation(succeed);
   map.broken = false;
   tooltip.brokenLat = null;
@@ -63,6 +64,7 @@ describe('App when data fails to load', () => {
 
     expect(await screen.findByText(/Couldn’t load February. Still showing January/)).toBeTruthy();
     expect(screen.getByTestId('map').textContent).toBe('1');
+    expect(grids.prefetch).toHaveBeenLastCalledWith(2, expect.objectContaining({ aborted: false }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('2'));
