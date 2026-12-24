@@ -1,7 +1,7 @@
 import maplibregl from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ModelParams } from "../types";
-import { approximatePosition } from "../model/location";
+import { LOCATE_TIMEOUT_MS, approximatePosition, locateErrorMessage } from "../model/location";
 import { registerProtocol, setModelParams } from "../model/tileProtocol";
 
 const SOURCE_ID = "sunnyd-source";
@@ -47,8 +47,9 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
   const monthRef = useRef(month);
   const paramsRef = useRef(modelParams);
   const onMapClickRef = useRef(onMapClick);
-  const selectedRef = useRef(selected);
-  // The point and sheet height last checked by the reveal effect
+  /** A place was chosen after the locate button was pressed: that choice wins. */
+  const chosenSinceLocateRef = useRef(false);
+  // What the reveal effect last checked
   const revealedRef = useRef<{ point: ClickInfo | null; inset: number }>({ point: null, inset: 0 });
   const onLocateErrorRef = useRef(onLocateError);
   const focusRef = useRef<FocusTarget | null>(focus ?? null);
@@ -70,7 +71,7 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
   }, [onMapClick]);
 
   useEffect(() => {
-    selectedRef.current = selected;
+    if (selected) chosenSinceLocateRef.current = true;
   }, [selected]);
 
   useEffect(() => {
@@ -149,12 +150,15 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     if (!map || !mapReady || !selected || bottomInset <= 0) return;
 
     const reveal = () => {
-      const { y } = map.project([selected.lon, selected.lat]);
-      const h = map.getContainer().clientHeight;
-      const visibleAbove = (inset: number) => y >= TOP_CHROME_PX && y <= h - inset - 32;
       const last = revealedRef.current;
+      const { clientWidth: w, clientHeight: h } = map.getContainer();
+      // Near the date line the map may be showing the next copy of the world
+      const lon = selected.lon + 360 * Math.round((map.getCenter().lng - selected.lon) / 360);
+      const { x, y } = map.project([lon, selected.lat]);
+      const visibleAbove = (inset: number) => y >= TOP_CHROME_PX && y <= h - inset - 32;
+      const wasVisible = x >= 0 && x <= w && visibleAbove(last.inset);
       revealedRef.current = { point: selected, inset: bottomInset };
-      if (!visibleAbove(bottomInset) && (last.point !== selected || visibleAbove(last.inset))) {
+      if (!visibleAbove(bottomInset) && (last.point !== selected || wasVisible)) {
         map.easeTo({
           center: [selected.lon, selected.lat],
           // Centre the point in the band between the top controls and the sheet
@@ -225,34 +229,28 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
     const geolocate = new maplibregl.GeolocateControl({
-      positionOptions: { enableHighAccuracy: false },
+      positionOptions: { enableHighAccuracy: false, timeout: LOCATE_TIMEOUT_MS },
       trackUserLocation: false,
     });
     // The handler below moves the map instead: the control would put the exact position in the
     // URL hash, and move even when another place has been chosen while waiting
     geolocate._updateCamera = () => {};
     map.addControl(geolocate, "top-right");
-    // Remember what was selected when the button was pressed
-    let selectedAtRequest: ClickInfo | null = null;
     const container = containerRef.current;
     const onLocateClick = (e: MouseEvent) => {
-      if ((e.target as Element).closest(".maplibregl-ctrl-geolocate")) selectedAtRequest = selectedRef.current;
+      if ((e.target as Element).closest(".maplibregl-ctrl-geolocate")) chosenSinceLocateRef.current = false;
     };
     container.addEventListener("click", onLocateClick, true);
     geolocate.on("geolocate", (pos) => {
-      // Another place was chosen while waiting: that choice wins
-      if (selectedRef.current && selectedRef.current !== selectedAtRequest) return;
+      if (chosenSinceLocateRef.current) return;
       const point = approximatePosition(pos);
       map.flyTo({ center: [point.lon, point.lat], zoom: 5 });
       onMapClickRef.current(point);
     });
 
     geolocate.on("error", (err: GeolocationPositionError) => {
-      onLocateErrorRef.current(
-        err.code === 1
-          ? "Location access is blocked. Search for a place instead, or allow location in your browser settings and reload."
-          : "Couldn\u2019t find your location. Try again, or search for a place.",
-      );
+      // MapLibre disables the button on a refusal (1), so always explain that
+      if (err.code === 1 || !chosenSinceLocateRef.current) onLocateErrorRef.current(locateErrorMessage(err.code));
     });
 
     // Not "load": that waits for every basemap tile, so a stalled one would hold back the sun

@@ -155,6 +155,14 @@ describe('useAppState with damaged or partial input', () => {
     expect(result.current.coveragePreset).toBe('weather_adjusted');
   });
 
+  it('ignores a saved skin type flag that is not a boolean', () => {
+    localStorage.setItem('sunnyd_state', JSON.stringify({ skinType: 2, skinTypeChosen: 'false' }));
+
+    const { result } = renderHook(() => useAppState());
+
+    expect(result.current.skinTypeChosen).toBe(false);
+  });
+
   it('treats blank parameters as missing, not zero', () => {
     window.history.replaceState(null, '', '/?lat=&lon=&cov=&skin=');
 

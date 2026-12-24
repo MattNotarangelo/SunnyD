@@ -129,7 +129,7 @@ describe('MapView', () => {
     vi.restoreAllMocks();
   });
 
-  it.each([[1, /blocked/], [2, /Couldn’t find/], [3, /Couldn’t find/]])('explains location error %i', (code, message) => {
+  it.each([[1, /wasn’t allowed/], [2, /Couldn’t find/], [3, /Couldn’t find/]])('explains location error %i', (code, message) => {
     const onLocateError = vi.fn<Handler>();
     render(<MapView {...props} month={1} onLocateError={onLocateError} />);
 
