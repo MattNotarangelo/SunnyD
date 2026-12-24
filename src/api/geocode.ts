@@ -1,4 +1,7 @@
 const PHOTON_ENDPOINT = "https://photon.komoot.io/api/";
+const OPEN_METEO_ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search";
+/** Leaves the fallback most of the search box's own timeout. */
+const PHOTON_TIMEOUT_MS = 2_000;
 const RESULT_LIMIT = 5;
 
 export interface GeocodeResult {
@@ -53,6 +56,42 @@ export function parsePhotonResponse(data: unknown): GeocodeResult[] {
   return results;
 }
 
+export function parseOpenMeteoResponse(data: unknown): GeocodeResult[] {
+  const results = (data as { results?: unknown })?.results;
+  if (!Array.isArray(results)) return [];
+
+  return parsePhotonResponse({
+    features: results.map((r) => ({
+      geometry: { coordinates: [r?.longitude, r?.latitude] },
+      properties: { name: r?.name, state: r?.admin1, country: r?.country },
+    })),
+  });
+}
+
+async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) {
+    throw new Error(`Geocoding failed (${res.status})`);
+  }
+  return res.json();
+}
+
+async function searchPhoton(q: string, signal?: AbortSignal): Promise<GeocodeResult[]> {
+  // Not AbortSignal.any: older browsers lack it
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort);
+  const timer = setTimeout(abort, PHOTON_TIMEOUT_MS);
+  try {
+    const url = `${PHOTON_ENDPOINT}?q=${encodeURIComponent(q)}&limit=${RESULT_LIMIT}`;
+    return parsePhotonResponse(await fetchJson(url, controller.signal));
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
+}
+
+/** Searches Photon, or Open-Meteo (places only, no addresses) when Photon fails or is slow. */
 export async function searchPlaces(
   query: string,
   signal?: AbortSignal,
@@ -60,12 +99,13 @@ export async function searchPlaces(
   const q = query.trim();
   if (q.length < 2) return [];
 
-  const url = `${PHOTON_ENDPOINT}?q=${encodeURIComponent(q)}&limit=${RESULT_LIMIT}`;
-  const res = await fetch(url, { signal });
-  if (!res.ok) {
-    throw new Error(`Geocoding failed (${res.status})`);
+  try {
+    return await searchPhoton(q, signal);
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    const url = `${OPEN_METEO_ENDPOINT}?name=${encodeURIComponent(q)}&count=${RESULT_LIMIT}`;
+    return parseOpenMeteoResponse(await fetchJson(url, signal));
   }
-  return parsePhotonResponse(await res.json());
 }
 
 const PHOTON_REVERSE_ENDPOINT = "https://photon.komoot.io/reverse";

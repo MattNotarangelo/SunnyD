@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { formatPhotonFeature, formatReverseFeature, parsePhotonResponse } from './geocode.ts';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { formatPhotonFeature, formatReverseFeature, parseOpenMeteoResponse, parsePhotonResponse, searchPlaces } from './geocode.ts';
 
 function feature(
   coordinates: unknown,
@@ -100,5 +100,86 @@ describe('formatReverseFeature', () => {
 
   it('returns null for an empty feature', () => {
     expect(formatReverseFeature({ properties: {} })).toBeNull();
+  });
+});
+
+describe('parseOpenMeteoResponse', () => {
+  it('extracts label, lat, and lon', () => {
+    const results = parseOpenMeteoResponse({
+      results: [{ name: 'Munich', admin1: 'Bavaria', country: 'Germany', latitude: 48.14, longitude: 11.58 }],
+    });
+
+    expect(results).toEqual([{ label: 'Munich, Bavaria, Germany', lat: 48.14, lon: 11.58 }]);
+  });
+
+  it('returns empty when there are no results or entries are malformed', () => {
+    expect(parseOpenMeteoResponse({ generationtime_ms: 1 })).toEqual([]);
+    expect(parseOpenMeteoResponse(null)).toEqual([]);
+    expect(parseOpenMeteoResponse({ results: [null, { name: 'Nowhere' }] })).toEqual([]);
+  });
+});
+
+describe('searchPlaces', () => {
+  const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+  const openMeteo = () =>
+    Response.json({ results: [{ name: 'Munich', country: 'Germany', latitude: 48.14, longitude: 11.58 }] });
+  const munich = [{ label: 'Munich, Germany', lat: 48.14, lon: 11.58 }];
+  const hang = (_url: string, init: RequestInit) =>
+    new Promise<Response>((_, reject) => {
+      init.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    });
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('does not call Open-Meteo when Photon answers, even with nothing', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ features: [] }));
+
+    expect(await searchPlaces('Munich')).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['refuses the connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['returns an error status', () => Promise.resolve(new Response(null, { status: 503 }))],
+  ])('falls back to Open-Meteo when Photon %s', async (_, photon) => {
+    fetchMock.mockImplementationOnce(photon).mockResolvedValueOnce(openMeteo());
+
+    expect(await searchPlaces('Munich')).toEqual(munich);
+    expect(fetchMock.mock.calls[1][0]).toContain('open-meteo.com');
+  });
+
+  it('falls back when Photon hangs', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementationOnce(hang).mockResolvedValueOnce(openMeteo());
+
+    const search = searchPlaces('Munich', new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    expect(await search).toEqual(munich);
+  });
+
+  it('does not fall back when the search is cancelled', async () => {
+    fetchMock.mockImplementationOnce(hang);
+    const controller = new AbortController();
+
+    const search = searchPlaces('Munich', controller.signal);
+    controller.abort();
+
+    await expect(search).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails when both services fail', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await expect(searchPlaces('Munich')).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
