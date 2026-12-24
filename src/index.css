@@ -9,13 +9,13 @@
   --font-wordmark: "Shrikhand", var(--font-sans);
   --font-figure: "Shrikhand", var(--font-display);
 
-  /* Warm neutrals */
-  --color-surface: #1f1712;
-  --color-control: #3a2d24;
-  --color-control-hover: #4a3a2f;
-  --color-line: #4a3a2f;
-  --color-ink: #faf3ea;
-  --color-ink-muted: #c9b8a6;
+  /* Neutrals */
+  --color-surface: #171717;
+  --color-control: #404040;
+  --color-control-hover: #525252;
+  --color-line: #525252;
+  --color-ink: #f5f5f5;
+  --color-ink-muted: #bdbdbd;
 }
 
 /* One focus ring for the whole app (keyboard focus only for buttons; always for text fields) */
