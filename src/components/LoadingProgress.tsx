@@ -1,31 +1,34 @@
 import { useEffect, useState } from "react";
-import { allMonthsReady, setProgressCallback } from "../model/gridData";
+import { setProgressCallback } from "../model/gridData";
 
 /**
  * Thin progress bar at the top of the screen showing background prefetch status.
- * Fades out once all 24 grids (12 months x 2 layers) are loaded.
+ * Hides once nothing is in flight: all 24 grids (12 months x 2 layers) loaded, or the rest failed.
  */
 export function LoadingProgress() {
   const [loaded, setLoaded] = useState(0);
   const [total, setTotal] = useState(24);
-  const [visible, setVisible] = useState(!allMonthsReady());
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (!visible) return;
-
-    setProgressCallback((l, t) => {
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    setProgressCallback((l, t, pending) => {
       setLoaded(l);
       setTotal(t);
-      if (l >= t) {
+      clearTimeout(hideTimer);
+      if (pending > 0) {
+        setVisible(true);
+      } else {
         // Delay hiding so the user can see the bar reach 100%
-        setTimeout(() => setVisible(false), 600);
+        hideTimer = setTimeout(() => setVisible(false), 600);
       }
     });
 
     return () => {
+      clearTimeout(hideTimer);
       setProgressCallback(null);
     };
-  }, [visible]);
+  }, []);
 
   if (!visible) return null;
 

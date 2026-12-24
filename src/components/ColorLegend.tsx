@@ -29,7 +29,7 @@ export function ColorLegend({ colorblindMode }: Props) {
         </div>
       </div>
       <div className="flex items-center gap-2 mt-1.5 text-xs text-ink-muted">
-        <span className="inline-block w-3 h-3 rounded ring-1 ring-inset ring-white/30" style={{ backgroundColor: darkColor }} />
+        <span className="inline-block w-3 h-3 forced-color-adjust-none rounded ring-1 ring-inset ring-white/30" style={{ backgroundColor: darkColor }} />
         Not achievable (would need over 4 h)
       </div>
     </div>

@@ -59,7 +59,7 @@ export function MonthChart({ monthly, currentMonth, onSelectMonth }: Props) {
                 className="group flex h-full flex-1 cursor-pointer items-end rounded-t-sm"
               >
                 <div
-                  className="w-full rounded-t-sm transition-[filter] group-hover:brightness-125"
+                  className="w-full forced-color-adjust-none rounded-t-sm transition-[filter] group-hover:brightness-125"
                   style={{
                     height: `${heightPct}%`,
                     backgroundColor: `rgb(${r},${g},${b})`,

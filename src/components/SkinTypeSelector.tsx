@@ -40,7 +40,7 @@ export function SkinTypeSelector({ skinType, fitzpatrick, onChange }: Props) {
                 }`}
               >
                 <span
-                  className="h-4 w-4 rounded-full ring-1 ring-white/25"
+                  className="h-4 w-4 forced-color-adjust-none rounded-full ring-1 ring-white/25"
                   style={{ backgroundColor: s.tone }}
                   aria-hidden="true"
                 />

@@ -74,3 +74,13 @@ body,
   outline: 2px solid var(--color-amber-400);
   outline-offset: -2px;
 }
+
+/* High-contrast themes drop background colours, which are the only mark of a selected option */
+@media (forced-colors: active) {
+  [aria-pressed="true"],
+  input:checked + span {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

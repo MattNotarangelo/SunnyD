@@ -1,0 +1,111 @@
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import App from './App.tsx';
+
+const grids = vi.hoisted(() => ({ ready: new Set<number>(), loadMonth: vi.fn() }));
+
+vi.mock('./model/gridData', () => ({
+  loadMonth: grids.loadMonth,
+  monthReady: (m: number) => grids.ready.has(m),
+  prefetchAllMonths: () => {},
+  setProgressCallback: () => {},
+}));
+const map = vi.hoisted(() => ({ broken: false }));
+vi.mock('./components/MapView', () => ({
+  MapView: ({ month, onMapClick }: { month: number; onMapClick: (p: { lat: number; lon: number }) => void }) => {
+    if (map.broken) throw new Error('Failed to initialize WebGL');
+    return <button data-testid="map" onClick={() => onMapClick({ lat: 5, lon: 5 })}>{month}</button>;
+  },
+}));
+
+const tooltip = vi.hoisted(() => ({ brokenLat: null as number | null }));
+vi.mock('./components/Tooltip', () => ({
+  Tooltip: ({ lat }: { lat: number }) => {
+    if (lat === tooltip.brokenLat) throw new Error('bad point');
+    return <div data-testid="estimate">{lat}</div>;
+  },
+}));
+vi.mock('./components/AboutModal', () => ({
+  AboutModal: () => { throw new Error('chunk failed'); },
+}));
+
+const succeed = async (m: number) => { grids.ready.add(m); };
+
+beforeEach(() => {
+  localStorage.clear();
+  window.history.replaceState(null, '', '/?month=1');
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  grids.ready.clear();
+  grids.loadMonth.mockReset().mockImplementation(succeed);
+  map.broken = false;
+  tooltip.brokenLat = null;
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('App when data fails to load', () => {
+  it('keeps the last loaded month on the map and offers a retry', async () => {
+    render(<App />);
+    expect((await screen.findByTestId('map')).textContent).toBe('1');
+
+    grids.loadMonth.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+
+    expect(await screen.findByText(/Couldn’t load February. Still showing January/)).toBeTruthy();
+    expect(screen.getByTestId('map').textContent).toBe('1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('2'));
+  });
+
+  it('recovers when the connection returns', async () => {
+    grids.loadMonth.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<App />);
+    await screen.findByRole('alert');
+
+    fireEvent(window, new Event('online'));
+
+    expect(await screen.findByTestId('map')).toBeTruthy();
+  });
+
+  it('keeps search usable when the map cannot start', async () => {
+    map.broken = true;
+    render(<App />);
+
+    expect(await screen.findByText(/map can’t be shown/)).toBeTruthy();
+    expect(screen.getByRole('combobox')).toBeTruthy();
+  });
+
+  it('lets a failed estimate be closed, or replaced by another place', async () => {
+    window.history.replaceState(null, '', '/?month=1&lat=10&lon=10');
+    tooltip.brokenLat = 10;
+    render(<App />);
+    await screen.findByText(/Couldn’t open this estimate/);
+
+    fireEvent.click(screen.getByTestId('map'));
+    expect((await screen.findByTestId('estimate')).textContent).toBe('5');
+
+    cleanup();
+    window.history.replaceState(null, '', '/?month=1&lat=10&lon=10');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(/Couldn’t open this estimate/)).toBeNull();
+    expect(new URLSearchParams(window.location.search).has('lat')).toBe(false);
+  });
+
+  it('lets a failed About page be dismissed from the keyboard', async () => {
+    render(<App />);
+    await screen.findByTestId('map');
+    fireEvent.click(screen.getByRole('button', { name: /about|model|how/i }));
+
+    const close = await screen.findByRole('button', { name: 'Close' });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: 'Escape' });
+
+    expect(screen.queryByText(/Couldn’t open this page/)).toBeNull();
+  });
+});

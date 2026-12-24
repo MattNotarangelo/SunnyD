@@ -19,7 +19,7 @@ export function CompactLegend({ colorblindMode }: Props) {
       role="img"
       aria-label="Map key: from 5 minutes of midday sun (lightest need) to 4 hours; darkest areas are not achievable"
     >
-      <div className="flex h-2 overflow-hidden rounded-full ring-1 ring-white/20">
+      <div className="flex h-2 forced-color-adjust-none overflow-hidden rounded-full ring-1 ring-white/20">
         <div
           className="flex-[5]"
           style={{ background: `linear-gradient(to right, ${entries.map((e) => e.color).join(", ")})` }}

@@ -23,6 +23,9 @@ interface Props {
   onSheetHeight?: (px: number) => void;
   /** Tapping a month in the chart selects it. */
   onSelectMonth?: (month: number) => void;
+  /** The year view's retry also retries the month on the map. */
+  onRetryData?: () => void;
+  shareUrl: () => string;
   onClose: () => void;
 }
 
@@ -111,6 +114,8 @@ export function Tooltip({
   skinTypeChosen,
   onSheetHeight,
   onSelectMonth,
+  onRetryData,
+  shareUrl,
   onClose,
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -130,24 +135,25 @@ export function Tooltip({
   }, [lat, lon, label, pointKey]);
   const placeName = label ?? (found?.key === pointKey ? found.name : null);
 
-  // Share the current view (the URL already carries place, month and settings)
-  const [shared, setShared] = useState(false);
+  // Share the current view (the link carries place, month and settings)
+  const [shared, setShared] = useState<"copied" | "failed" | null>(null);
   useEffect(() => {
     if (!shared) return;
-    const t = window.setTimeout(() => setShared(false), 2000);
+    const t = window.setTimeout(() => setShared(null), 2000);
     return () => window.clearTimeout(t);
   }, [shared]);
   const share = async () => {
-    const url = window.location.href;
+    const url = shareUrl();
     try {
       if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
         await navigator.share({ title: placeName ? `SunnyD: ${placeName}` : "SunnyD", url });
         return;
       }
       await navigator.clipboard.writeText(url);
-      setShared(true);
-    } catch {
-      /* dismissed share sheet or blocked clipboard: nothing to report */
+      setShared("copied");
+    } catch (err) {
+      // AbortError is the visitor closing the share sheet
+      if (!(err instanceof DOMException && err.name === "AbortError")) setShared("failed");
     }
   };
 
@@ -242,7 +248,7 @@ export function Tooltip({
       </button>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-amber-400 break-words">{placeName ?? coords}</h2>
+          <h2 dir="auto" className="text-sm font-semibold text-amber-400 break-words">{placeName ?? coords}</h2>
           {placeName && <p className="text-xs text-ink-muted mt-0.5">{coords}</p>}
         </div>
         <button
@@ -254,7 +260,7 @@ export function Tooltip({
             <path d="M12.232 4.232a2.5 2.5 0 013.536 3.536l-1.225 1.224a.75.75 0 001.061 1.06l1.224-1.224a4 4 0 00-5.656-5.656l-3 3a4 4 0 00.225 5.865.75.75 0 00.977-1.138 2.5 2.5 0 01-.142-3.667l3-3z" />
             <path d="M11.603 7.963a.75.75 0 00-.977 1.138 2.5 2.5 0 01.142 3.667l-3 3a2.5 2.5 0 01-3.536-3.536l1.225-1.224a.75.75 0 00-1.061-1.06l-1.224 1.224a4 4 0 105.656 5.656l3-3a4 4 0 00-.225-5.865z" />
           </svg>
-          <span aria-live="polite">{shared ? "Link copied" : "Share"}</span>
+          <span aria-live="polite">{shared === "copied" ? "Link copied" : shared === "failed" ? "Couldn\u2019t copy" : "Share"}</span>
         </button>
         <button
           onClick={onClose}
@@ -297,7 +303,7 @@ export function Tooltip({
 
       <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-muted">
         <span
-          className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/25"
+          className="h-2.5 w-2.5 shrink-0 forced-color-adjust-none rounded-full ring-1 ring-white/25"
           style={{ backgroundColor: skin.tone }}
           aria-hidden="true"
         />
@@ -326,6 +332,7 @@ export function Tooltip({
               onClick={() => {
                 setProfileErrorKey("");
                 setProfileAttempt((n) => n + 1);
+                onRetryData?.();
               }}
               className="-my-2 py-2 text-amber-300 underline underline-offset-2 hover:text-amber-200"
             >
