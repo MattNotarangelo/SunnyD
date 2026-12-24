@@ -142,10 +142,70 @@ describe('grid loading', () => {
     const progress = vi.fn();
     setProgressCallback(progress);
 
-    prefetchAllMonths();
-    expect(progress).toHaveBeenLastCalledWith(0, 24, 24);
+    void prefetchAllMonths(1, new AbortController().signal);
+    expect(progress).toHaveBeenLastCalledWith(0, 24, 2);
     await vi.runAllTimersAsync();
 
     expect(progress).toHaveBeenLastCalledWith(0, 24, 0);
+  });
+
+  describe('loading the rest of the year', () => {
+    let months: number[];
+    let open: number;
+    let maxOpen: number;
+    const stubFetch = (missing?: number) => {
+      months = [];
+      open = maxOpen = 0;
+      vi.stubGlobal('fetch', async (url: string) => {
+        const month = Number(url.match(/_(\d+)\.bin/)![1]);
+        if (url.includes('uv_')) months.push(month);
+        maxOpen = Math.max(maxOpen, ++open);
+        await new Promise((r) => setTimeout(r, 10));
+        open--;
+        return month === missing ? new Response('', { status: 404 }) : new Response(grid());
+      });
+    };
+    const { signal } = new AbortController();
+
+    it('goes one month at a time, nearest first, sharing downloads with the year view', async () => {
+      stubFetch();
+      const { loadMonth, prefetchAllMonths, loadAllMonths, allMonthsReady } = await load();
+
+      const done = loadMonth(12).then(() => Promise.all([prefetchAllMonths(12, signal), loadAllMonths(12, signal)]));
+      await vi.runAllTimersAsync();
+      await done;
+
+      expect(months).toEqual([12, 1, 11, 2, 10, 3, 9, 4, 8, 5, 7, 6]);
+      expect(maxOpen).toBe(2); // one month = UV + temperature
+      expect(allMonthsReady()).toBe(true);
+    });
+
+    it('carries on past a month that fails, without retrying the one that was chosen', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      stubFetch(7);
+      const { prefetchAllMonths, monthReady } = await load();
+
+      const done = prefetchAllMonths(6, signal);
+      await vi.runAllTimersAsync();
+      await done;
+
+      expect(months).not.toContain(6);
+      expect(monthReady(7)).toBe(false);
+      expect([1, 2, 3, 4, 5, 8, 9, 10, 11, 12].every(monthReady)).toBe(true);
+    });
+
+    it('starts no more months once the visitor picks another', async () => {
+      stubFetch();
+      const { prefetchAllMonths, loadAllMonths } = await load();
+      const controller = new AbortController();
+
+      const prefetch = prefetchAllMonths(1, controller.signal);
+      const yearView = expect(loadAllMonths(5, controller.signal)).rejects.toThrow();
+      controller.abort();
+      await vi.runAllTimersAsync();
+      await Promise.all([prefetch, yearView]);
+
+      expect(months).toEqual([2]);
+    });
   });
 });

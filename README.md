@@ -18,7 +18,7 @@ All computation happens client-side:
 
 - **Tile rendering**: the browser samples the in-memory grids into 256×256
   tiles using Mercator projection, colorizes via a pre-computed LUT, and
-  encodes as raw PNG for MapLibre.
+  returns an ImageBitmap to MapLibre.
 - **Point estimates**: on map click, the grid is sampled at the clicked
   lat/lon and minutes are computed with `(K_minutes * k_skin) / (H_D_kJ * f_cover)`.
 - **Supplement advice**: all 12 months are checked to find months where

@@ -26,26 +26,29 @@ afterEach(() => {
   grids.allReady = false;
 });
 
+const card = (chosenMonth: number) => (
+  <Tooltip
+    lat={0}
+    lon={0}
+    label="Somewhere"
+    month={7}
+    chosenMonth={chosenMonth}
+    modelParams={{ skinType: 2, fCover: 1, weatherAdjusted: false } as ModelParams}
+    coveragePreset={null}
+    skinTypeChosen
+    onSkinType={() => {}}
+    shareUrl={() => "https://example.test/"}
+    onClose={() => {}}
+  />
+);
+
 function answerFor(minutes: number) {
   // With a unit dose, multiplier and cover, K_minutes is the answer
   vi.mocked(getEstimate).mockReturnValue({
     intermediate: { H_D_month: 1000, temperature: null },
     constants_used: { K_minutes: minutes, k_skin: 1, f_cover: 1 },
   } as EstimateResponse);
-  render(
-    <Tooltip
-      lat={0}
-      lon={0}
-      label="Somewhere"
-      month={7}
-      modelParams={{ skinType: 2, fCover: 1, weatherAdjusted: false } as ModelParams}
-      coveragePreset={null}
-      skinTypeChosen
-      onSkinType={() => {}}
-      shareUrl={() => "https://example.test/"}
-      onClose={() => {}}
-    />,
-  );
+  render(card(7));
   return screen.getByText('Midday sun needed').nextElementSibling?.textContent;
 }
 
@@ -62,6 +65,22 @@ describe('Tooltip answer', () => {
 });
 
 describe('Tooltip recovery', () => {
+  it('restarts the year view from a newly picked month, and stops when closed', async () => {
+    vi.mocked(getMonthlyProfile).mockClear().mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { rerender, unmount } = render(card(7));
+    await screen.findByText(/Couldn’t load the month-by-month view/);
+
+    rerender(card(8));
+    expect(screen.queryByText(/Couldn’t load the month-by-month view/)).toBeNull();
+    const [[first], [second]] = vi.mocked(getMonthlyProfile).mock.calls;
+    expect([first.month, second.month]).toEqual([7, 8]);
+    expect(first.signal.aborted).toBe(true);
+    expect(second.signal.aborted).toBe(false);
+
+    unmount();
+    expect(second.signal.aborted).toBe(true);
+  });
+
   it.each([
     ['the connection returns', () => window.dispatchEvent(new Event('online'))],
     ['the missing grids arrive', () => {

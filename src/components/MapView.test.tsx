@@ -84,6 +84,17 @@ describe('MapView', () => {
     expect(tiles()).toContain('month=7');
   });
 
+  it('shows the basemap alone until a month has loaded', () => {
+    const { rerender } = render(<MapView {...props} month={null} />);
+    fire('style.load');
+    expect(tiles()).toBeUndefined();
+
+    rerender(<MapView {...props} month={3} />);
+    act(() => { vi.advanceTimersByTime(80); });
+
+    expect(tiles()).toContain('month=3');
+  });
+
   it('shows a place chosen while the WebGL context was lost', () => {
     const oslo = { lat: 59.9, lon: 10.7 };
     const paris = { lat: 48.85, lon: 2.35 };

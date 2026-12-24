@@ -3,12 +3,13 @@ import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import App from './App.tsx';
 
-const grids = vi.hoisted(() => ({ ready: new Set<number>(), loadMonth: vi.fn(), listeners: new Set<() => void>() }));
+const grids = vi.hoisted(() => ({ ready: new Set<number>(), loadMonth: vi.fn(), prefetch: vi.fn(), listeners: new Set<() => void>() }));
 
 vi.mock('./model/gridData', () => ({
+  MONTH_SETTLE_MS: 150,
   loadMonth: grids.loadMonth,
   monthReady: (m: number) => grids.ready.has(m),
-  prefetchAllMonths: () => {},
+  prefetchAllMonths: grids.prefetch,
   setProgressCallback: () => {},
   subscribeToGrids: (cb: () => void) => {
     grids.listeners.add(cb);
@@ -41,6 +42,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/?month=1');
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   grids.ready.clear();
+  grids.prefetch.mockClear();
   grids.loadMonth.mockReset().mockImplementation(succeed);
   map.broken = false;
   tooltip.brokenLat = null;
@@ -62,6 +64,7 @@ describe('App when data fails to load', () => {
 
     expect(await screen.findByText(/Couldn’t load February. Still showing January/)).toBeTruthy();
     expect(screen.getByTestId('map').textContent).toBe('1');
+    expect(grids.prefetch).toHaveBeenLastCalledWith(2, expect.objectContaining({ aborted: false }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('2'));
@@ -92,7 +95,7 @@ describe('App when data fails to load', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
 
-    expect((await screen.findByTestId('map')).textContent).toBe('2');
+    await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('2'));
   });
 
   it('brings back a failed estimate when the month changes', async () => {
@@ -113,7 +116,7 @@ describe('App when data fails to load', () => {
 
     fireEvent(window, new Event('online'));
 
-    expect(await screen.findByTestId('map')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('1'));
   });
 
   it('keeps search usable when the map cannot start', async () => {
@@ -121,7 +124,7 @@ describe('App when data fails to load', () => {
     render(<App />);
 
     expect(await screen.findByText(/map can’t be shown/)).toBeTruthy();
-    expect(screen.queryByText(/Tap anywhere on the map/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use my location' })).toBeNull();
     expect(screen.getByRole('combobox')).toBeTruthy();
   });
 
@@ -157,5 +160,77 @@ describe('App when data fails to load', () => {
 
     expect(screen.queryByText(/Couldn’t open this page/)).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+describe('App while data loads', () => {
+  it('shows the controls and map before the first month arrives', async () => {
+    let arrive = () => {};
+    grids.loadMonth.mockImplementation((m: number) => new Promise<void>((resolve) => {
+      arrive = () => { grids.ready.add(m); resolve(); };
+    }));
+    render(<App />);
+
+    expect((await screen.findByTestId('map')).textContent).toBe('');
+    expect(screen.getByText(/Loading sun data/)).toBeTruthy();
+    expect(screen.getByRole('combobox')).toBeTruthy();
+
+    await waitFor(() => expect(grids.loadMonth).toHaveBeenCalled());
+    await act(async () => arrive());
+    expect(screen.getByTestId('map').textContent).toBe('1');
+    expect(screen.queryByText(/Loading sun data/)).toBeNull();
+  });
+
+  it('says a place chosen early will open, then opens it', async () => {
+    let arrive = () => {};
+    grids.loadMonth.mockImplementation((m: number) => new Promise<void>((resolve) => {
+      arrive = () => { grids.ready.add(m); resolve(); };
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('map'));
+    expect(screen.getByText(/Your estimate will open when it arrives/)).toBeTruthy();
+
+    await waitFor(() => expect(grids.loadMonth).toHaveBeenCalled());
+    await act(async () => arrive());
+    expect(await screen.findByTestId('estimate')).toBeTruthy();
+  });
+
+  it.each([
+    ['the first month', () => grids.loadMonth.mockRejectedValue(new TypeError('Failed to fetch')), /Couldn’t load the sun data/],
+    ['the map', () => { map.broken = true; }, /map can’t be shown/],
+  ])('keeps a location request when %s fails', async (_name, fail, message) => {
+    const getCurrentPosition = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } });
+    fail();
+    render(<App />);
+    fireEvent.click(screen.getByText('Use my location'));
+    await screen.findByText(message);
+    expect(screen.queryByRole('button', { name: /location/ })).toBeNull();
+
+    act(() => getCurrentPosition.mock.calls[0][0]({ coords: { latitude: 51.5, longitude: -0.12 } }));
+
+    expect(window.location.search).toContain('lat=51.5&lon=-0.12');
+    Reflect.deleteProperty(navigator, 'geolocation');
+  });
+
+  it('shows one error when the map and the first month both fail', async () => {
+    map.broken = true;
+    grids.loadMonth.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<App />);
+
+    await screen.findByText(/map or the sun data for January/);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('downloads only the month a slider drag ends on', async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('1'));
+    grids.loadMonth.mockClear();
+
+    const slider = screen.getByLabelText(/^Month/);
+    for (const m of ['4', '5', '6', '7']) fireEvent.change(slider, { target: { value: m } });
+
+    await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('7'));
+    expect(new Set(grids.loadMonth.mock.calls.map(([m]) => m))).toEqual(new Set([7]));
   });
 });

@@ -146,6 +146,9 @@ export function describeSunnyMonths(monthly: MonthMinutes[]): SunnyMonthsSummary
  * minutes profile and the supplement advice derived from it.
  */
 export async function getMonthlyProfile(params: {
+  /** Chosen month; it and its neighbours load first. */
+  month: number;
+  signal: AbortSignal;
   lat: number;
   lon: number;
   skinType: number;
@@ -153,7 +156,7 @@ export async function getMonthlyProfile(params: {
   weatherAdjusted?: boolean;
 }): Promise<MonthlyProfileResponse> {
   if (!allMonthsReady()) {
-    await loadAllMonths();
+    await loadAllMonths(params.month, params.signal);
   }
   const monthly = computeMonthlyMinutes(params);
   return { monthly, supplement: deriveSupplement(monthly) };

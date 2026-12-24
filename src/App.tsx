@@ -1,13 +1,13 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AboutFailure } from "./components/AboutFailure";
 import { ControlPanel } from "./components/ControlPanel";
+import { FirstLoadNotice } from "./components/FirstLoadNotice";
 import { FirstVisitHint } from "./components/FirstVisitHint";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadFailure } from "./components/LoadFailure";
 import { LoadingProgress } from "./components/LoadingProgress";
-import { LoadingScreen } from "./components/LoadingScreen";
 import { MapNotice } from "./components/MapNotice";
-import { MapView, type FocusTarget } from "./components/MapView";
+import type { FocusTarget } from "./components/MapView";
 import { SearchBox } from "./components/SearchBox";
 import { useAppState } from "./hooks/useAppState";
 import { useMethodology } from "./hooks/useMethodology";
@@ -15,7 +15,7 @@ import { MonthStepper } from "./components/MonthStepper";
 import { CompactLegend } from "./components/CompactLegend";
 import { setColorPalette } from "./model/colorScale";
 import { MONTH_NAMES } from "./model/months";
-import { loadMonth, monthReady, prefetchAllMonths, subscribeToGrids } from "./model/gridData";
+import { MONTH_SETTLE_MS, loadMonth, monthReady, prefetchAllMonths, subscribeToGrids } from "./model/gridData";
 import type { ModelParams } from "./types";
 
 interface ClickState {
@@ -35,6 +35,11 @@ function readSeenPoint(): boolean {
     return false;
   }
 }
+
+// Split out so the controls and the grid download don't wait for MapLibre
+const MapView = lazy(() =>
+  import("./components/MapView").then((m) => ({ default: m.MapView })),
+);
 
 const Tooltip = lazy(() =>
   import("./components/Tooltip").then((m) => ({ default: m.Tooltip })),
@@ -81,6 +86,8 @@ export default function App() {
   const [locateError, setLocateError] = useState<string | null>(null);
   const [loadedMonth, setLoadedMonth] = useState<number | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [mapFailed, setMapFailed] = useState(false);
+  const startedRef = useRef(false);
   const [retryCount, setRetryCount] = useState(0);
 
   // The month on the map: the chosen one, or the last one loaded until its data arrives
@@ -92,28 +99,28 @@ export default function App() {
 
   // Load current month's grids, then background-prefetch the rest
   useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(async () => {
-      if (cancelled) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.resolve().then(() => {
+      if (signal.aborted) return;
       setLoadError(false);
-      if (monthReady(state.month)) {
-        setLoadedMonth(state.month);
-        prefetchAllMonths();
-        return;
-      }
-
+      if (monthReady(state.month)) setLoadedMonth(state.month);
+    });
+    const timer = setTimeout(async () => {
+      startedRef.current = true;
       try {
         await loadMonth(state.month);
-        if (cancelled) return;
-        setLoadedMonth(state.month);
-        prefetchAllMonths();
+        if (!signal.aborted) setLoadedMonth(state.month);
       } catch (err) {
         console.error("Month data failed to load", err);
-        if (!cancelled) setLoadError(true);
+        if (!signal.aborted) setLoadError(true);
       }
-    });
+      // Even after a failure, so stepping to another month is still quick
+      void prefetchAllMonths(state.month, signal);
+    }, startedRef.current ? MONTH_SETTLE_MS : 0);
     return () => {
-      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, [state.month, selectedReady, retryCount]);
 
@@ -144,23 +151,21 @@ export default function App() {
     [methodology, paramsMonth, state.coverage, state.coveragePreset, state.skinType, state.colorblindMode],
   );
 
-  if (month === null) {
-    if (!loadError) return <LoadingScreen />;
-    return (
-      <div className="h-full flex flex-col items-center justify-center gap-6 bg-surface p-6">
-        <LoadFailure
-          title={`Couldn’t load the sun data for ${MONTH_NAMES[state.month - 1]}`}
-          message="Check your connection and try again, or choose another month."
-          onRetry={retry}
-        />
-        {/* The month is remembered between visits, so one bad file must not lock the visitor out */}
-        <MonthStepper month={state.month} onChange={state.setMonth} />
-      </div>
+  // Until there is a month to show; the controls stay usable, so one bad file can be stepped past
+  const dataFailed = month === null && loadError;
+  const firstLoad =
+    month !== null ? null : dataFailed ? (
+      <LoadFailure
+        title={`Couldn’t load the sun data for ${MONTH_NAMES[state.month - 1]}`}
+        message={`Check your connection and try again, or choose another month.${click ? " Your estimate will open once a month loads." : ""}`}
+        onRetry={retry}
+      />
+    ) : (
+      <FirstLoadNotice pointChosen={click !== null} />
     );
-  }
 
   const monthNotice =
-    month === state.month ? null : loadError ? (
+    month === null || month === state.month ? null : loadError ? (
       <MapNotice
         message={`Couldn\u2019t load ${MONTH_NAMES[state.month - 1]}. Still showing ${MONTH_NAMES[month - 1]}.`}
         action={{ label: "Try again", onClick: retry }}
@@ -241,34 +246,63 @@ export default function App() {
         onAbout={() => setAboutOpen(true)}
       />
       <ErrorBoundary
+        onError={() => setMapFailed(true)}
         fallback={
-          <div className="flex flex-1 items-center justify-center bg-surface p-6">
-            <LoadFailure
-              title="The map can’t be shown"
-              message="It needs WebGL, which may be turned off or unsupported in this browser. You can still search for a place to see your number."
-            />
+          <div className="flex flex-1 flex-col items-center justify-center-safe gap-6 overflow-y-auto bg-surface px-6 pt-[7.5rem] pb-6 md:pt-16">
+            {dataFailed ? (
+              <LoadFailure
+                title={`Couldn’t load the map or the sun data for ${MONTH_NAMES[state.month - 1]}`}
+                message="Check your connection, then reload. Your place and settings are kept."
+              />
+            ) : (
+              <>
+                <LoadFailure
+                  title="The map can’t be shown"
+                  message="Check your connection and reload. If that doesn’t help, WebGL may be turned off or unsupported in this browser. You can still search for a place to see your number."
+                />
+                {firstLoad}
+              </>
+            )}
           </div>
         }
       >
-        <MapView
-          month={month}
-          modelParams={modelParams}
-          onMapClick={(info) => setClick(info)}
-          onLocateError={setLocateError}
-          focus={focus}
-          selected={click}
-          bottomInset={sheetHeight}
-        />
-        {!click && !seenPoint && (
-          <FirstVisitHint
-            onLocated={(point) => {
-              setClick({ ...point, fromHint: true });
-              setFocus({ ...point, zoom: 5 });
-            }}
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center bg-surface">
+              {!firstLoad && <p className="text-sm text-ink-muted" role="status">Loading map&hellip;</p>}
+            </div>
+          }
+        >
+          <MapView
+            month={month}
+            modelParams={modelParams}
+            onMapClick={(info) => setClick(info)}
+            onLocateError={setLocateError}
+            focus={focus}
+            selected={click}
+            bottomInset={sheetHeight}
           />
+        </Suspense>
+        {firstLoad && (
+          <div className="pointer-events-none fixed inset-x-0 top-[7.5rem] bottom-0 z-[5] flex items-center justify-center px-6 py-2 md:top-16 md:left-80 [@media(max-height:500px)]:items-start">
+            {dataFailed ? (
+              <div className="pointer-events-auto rounded-xl border border-line bg-surface p-6 shadow-lg">{firstLoad}</div>
+            ) : (
+              firstLoad
+            )}
+          </div>
         )}
       </ErrorBoundary>
-      {click && (
+      {!click && !seenPoint && (
+        <FirstVisitHint
+          hidden={mapFailed || dataFailed}
+          onLocated={(point) => {
+            setClick({ ...point, fromHint: true });
+            setFocus({ ...point, zoom: 5 });
+          }}
+        />
+      )}
+      {click && month !== null && (
         <ErrorBoundary
           resetKey={JSON.stringify([click.lat, click.lon, month, modelParams])}
           fallback={
@@ -289,6 +323,7 @@ export default function App() {
               label={click.label}
               focusOnOpen={click.fromHint}
               month={month}
+              chosenMonth={state.month}
               monthNotice={monthNotice}
               modelParams={modelParams}
               coveragePreset={state.coveragePreset}

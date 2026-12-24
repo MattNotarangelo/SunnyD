@@ -20,6 +20,8 @@ interface Props {
   /** Take over keyboard focus on open, if the control that opened the card is gone. */
   focusOnOpen?: boolean;
   month: number;
+  /** The month the visitor picked; the year view downloads from there, not from `month`. */
+  chosenMonth: number;
   /** Shown when `month` is not the one the visitor chose, because that is loading or failed. */
   monthNotice?: ReactNode;
   modelParams: ModelParams;
@@ -111,6 +113,7 @@ export function Tooltip({
   label,
   focusOnOpen = false,
   month,
+  chosenMonth,
   monthNotice,
   modelParams,
   coveragePreset,
@@ -204,9 +207,12 @@ export function Tooltip({
   const requestKey = `${lat}:${lon}:${skinType}:${coverageForCalc}:${modelParams.weatherAdjusted}`;
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     const key = requestKey;
     getMonthlyProfile({
+      month: chosenMonth,
+      signal,
       lat,
       lon,
       skinType,
@@ -214,17 +220,17 @@ export function Tooltip({
       weatherAdjusted: modelParams.weatherAdjusted,
     })
       .then((p) => {
-        if (!cancelled) {
+        if (!signal.aborted) {
           setProfile(p);
           setProfileKey(key);
         }
       })
       .catch(() => {
         // The answer above still stands; only the year view is missing
-        if (!cancelled) setProfileErrorKey(key);
+        if (!signal.aborted) setProfileErrorKey(`${key}:${chosenMonth}`);
       });
-    return () => { cancelled = true; };
-  }, [lat, lon, skinType, coverageForCalc, modelParams.weatherAdjusted, requestKey, profileAttempt]);
+    return () => controller.abort();
+  }, [chosenMonth, lat, lon, skinType, coverageForCalc, modelParams.weatherAdjusted, requestKey, profileAttempt]);
 
   const serverTemp = r.intermediate.temperature ?? null;
   const displayCover =
@@ -243,7 +249,7 @@ export function Tooltip({
 
   const monthName = new Date(2000, month - 1, 1).toLocaleString("en", { month: "long" });
   const hasProfile = profileKey === requestKey && profile !== null;
-  const profileFailed = !hasProfile && profileErrorKey === requestKey;
+  const profileFailed = !hasProfile && profileErrorKey === `${requestKey}:${chosenMonth}`;
   useEffect(() => {
     if (!profileFailed) return;
     const retry = () => setProfileAttempt((n) => n + 1);

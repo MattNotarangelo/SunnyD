@@ -252,20 +252,41 @@ export function allMonthsReady(): boolean {
   return true;
 }
 
-/** Background-load all remaining months (non-blocking). */
-export function prefetchAllMonths(): void {
-  // A month that fails here is fetched again, and reported, when it is needed
-  loadAllMonths().catch((err: unknown) => console.error("Month prefetch failed", err));
+/** Wait before downloading for a newly picked month, so a slider drag skips the ones it passes. */
+export const MONTH_SETTLE_MS = 150;
+
+/** All months, nearest to `from` first. */
+function monthsFrom(from: number): number[] {
+  return [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map((d) => ((from - 1 + d + 12) % 12) + 1);
 }
 
-/** Load all 12 months for both layers. Returns when complete. */
-export async function loadAllMonths(): Promise<void> {
-  const promises: Promise<MonthGrid>[] = [];
-  for (let m = 1; m <= 12; m++) {
-    promises.push(fetchMonthGrid("uv", m));
-    promises.push(fetchMonthGrid("temp", m));
+/**
+ * Background-load the remaining months one at a time, nearest to `from` first,
+ * so a month the visitor asks for doesn't compete with every other download.
+ * Leaves `from` to the caller, who has just tried it: if it failed, retrying would hold up the rest.
+ */
+export async function prefetchAllMonths(from: number, signal: AbortSignal): Promise<void> {
+  for (const month of monthsFrom(from).slice(1)) {
+    if (signal.aborted) return;
+    try {
+      await loadMonth(month);
+    } catch (err) {
+      // It is fetched again, and reported, when it is needed
+      console.error(`Prefetch failed for month ${month}`, err);
+    }
   }
-  await Promise.all(promises);
+}
+
+/**
+ * Load all 12 months for both layers, in the prefetch's order so the two share
+ * downloads, once the month has settled. Rejects on the first failure or when aborted.
+ */
+export async function loadAllMonths(from: number, signal: AbortSignal): Promise<void> {
+  await delay(MONTH_SETTLE_MS);
+  for (const month of monthsFrom(from)) {
+    signal.throwIfAborted();
+    await loadMonth(month);
+  }
 }
 
 // ── Mercator helpers ─────────────────────────────────────────────────
