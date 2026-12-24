@@ -38,8 +38,8 @@ const EXPOSURE_LABELS: Record<string, string> = {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between text-xs">
-      <span className="text-gray-400">{label}</span>
-      <span className="text-gray-100 tabular-nums">{value}</span>
+      <span className="text-ink-muted">{label}</span>
+      <span className="text-ink tabular-nums">{value}</span>
     </div>
   );
 }
@@ -229,7 +229,7 @@ export function Tooltip({
   return (
     <div
       ref={rootRef}
-      className="fixed inset-x-0 bottom-0 z-20 max-h-[calc(100dvh-8rem)] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-gray-700 bg-gray-900 px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgb(0_0_0/0.35)] md:absolute md:inset-x-auto md:bottom-4 md:max-h-[calc(100dvh-5rem)] md:left-[21rem] md:w-80 md:rounded-lg md:border md:bg-gray-900/95 md:p-4 md:shadow-xl"
+      className="fixed inset-x-0 bottom-0 z-20 max-h-[calc(100dvh-8rem)] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-line bg-surface px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgb(0_0_0/0.35)] md:absolute md:inset-x-auto md:bottom-4 md:max-h-[calc(100dvh-5rem)] md:left-[21rem] md:w-80 md:rounded-lg md:border md:bg-surface/95 md:p-4 md:shadow-xl"
     >
       <button
         type="button"
@@ -238,17 +238,17 @@ export function Tooltip({
         aria-label={expanded ? "Show less" : "Show the year and details"}
         className="mx-auto -mt-1 grid h-11 w-24 place-items-center md:hidden"
       >
-        <span className="h-1 w-10 rounded-full bg-gray-600" />
+        <span className="h-1 w-10 rounded-full bg-ink-muted" />
       </button>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-amber-400 break-words">{placeName ?? coords}</h2>
-          {placeName && <p className="text-xs text-gray-400 mt-0.5">{coords}</p>}
+          {placeName && <p className="text-xs text-ink-muted mt-0.5">{coords}</p>}
         </div>
         <button
           type="button"
           onClick={share}
-          className="-my-3 ml-auto flex h-11 shrink-0 items-center gap-1.5 px-2 text-xs text-gray-300 hover:text-white"
+          className="-my-3 ml-auto flex h-11 shrink-0 items-center gap-1.5 px-2 text-xs text-ink-muted hover:text-ink"
         >
           <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path d="M12.232 4.232a2.5 2.5 0 013.536 3.536l-1.225 1.224a.75.75 0 001.061 1.06l1.224-1.224a4 4 0 00-5.656-5.656l-3 3a4 4 0 00.225 5.865.75.75 0 00.977-1.138 2.5 2.5 0 01-.142-3.667l3-3z" />
@@ -259,43 +259,43 @@ export function Tooltip({
         <button
           onClick={onClose}
           aria-label="Close"
-          className="-m-3 grid h-11 w-11 shrink-0 place-items-center text-xl leading-none text-gray-400 hover:text-white"
+          className="-m-3 grid h-11 w-11 shrink-0 place-items-center text-xl leading-none text-ink-muted hover:text-ink"
         >
           &times;
         </button>
       </div>
 
       <div className="mt-4" aria-live="polite">
-        <p className="text-xs text-gray-400">Midday sun needed</p>
+        <p className="text-xs text-ink-muted">Midday sun needed</p>
         {answer.achievable ? (
           <>
-            <p className="mt-1.5 whitespace-nowrap font-display text-3xl font-semibold leading-tight tracking-tight text-white lining-nums tabular-nums">
-              <span className="font-normal text-gray-400">{answer.minutes < 1 ? "<" : "\u2248"}</span>
+            <p className="mt-1.5 whitespace-nowrap font-display text-3xl font-semibold leading-tight tracking-tight text-ink lining-nums tabular-nums">
+              <span className="font-normal text-ink-muted">{answer.minutes < 1 ? "<" : "\u2248"}</span>
               {durationParts(answer.minutes).map((part, i) => (
                 <span key={i}>
                   {" "}
                   <span className="font-figure text-[1.1em] font-normal leading-none tracking-normal">{part.value}</span>
-                  <span className="text-xl font-medium tracking-normal text-gray-300"> {part.unit}</span>
+                  <span className="text-xl font-medium tracking-normal text-ink-muted"> {part.unit}</span>
                 </span>
               ))}
             </p>
-            <p className="mt-2.5 text-sm leading-snug text-pretty text-gray-300">
+            <p className="mt-2.5 text-sm leading-snug text-pretty text-ink-muted">
               per day in {monthName}, to make about 1,000 IU of vitamin D.
             </p>
           </>
         ) : (
           <>
-            <p className="mt-1.5 font-display text-3xl font-semibold leading-tight tracking-tight text-white">
+            <p className="mt-1.5 font-display text-3xl font-semibold leading-tight tracking-tight text-ink">
               Not achievable
             </p>
-            <p className="mt-2 text-sm leading-snug text-pretty text-gray-300">
+            <p className="mt-2 text-sm leading-snug text-pretty text-ink-muted">
               {monthName}: {answer.reason.charAt(0).toLowerCase() + answer.reason.slice(1)}
             </p>
           </>
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-gray-400">
+      <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-muted">
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/25"
           style={{ backgroundColor: skin.tone }}
@@ -310,16 +310,16 @@ export function Tooltip({
         <div className={`mt-5 ${expanded ? "" : "hidden"} md:block`}>
           <MonthChart monthly={profile.monthly} currentMonth={month} onSelectMonth={onSelectMonth} />
           {sunny && (
-            <p className="mt-3 text-sm leading-snug text-gray-200">
+            <p className="mt-3 text-sm leading-snug text-ink">
               Sun is enough in {sunny.label === "the whole year" ? "every month" : <span className="whitespace-nowrap">{sunny.label}</span>}
-              <span className="text-gray-400"> &middot; best {shortDuration(sunny.best.minutes)} in {FULL_MONTH_NAMES[sunny.best.month - 1]}</span>
+              <span className="text-ink-muted"> &middot; best {shortDuration(sunny.best.minutes)} in {FULL_MONTH_NAMES[sunny.best.month - 1]}</span>
             </p>
           )}
         </div>
       )}
       {profileFailed && (
         <div className={`mt-5 ${expanded ? "" : "hidden"} md:block`}>
-          <p className="text-sm text-gray-300">
+          <p className="text-sm text-ink-muted">
             Couldn&rsquo;t load the month-by-month view. Check your connection.{" "}
             <button
               type="button"
@@ -344,7 +344,7 @@ export function Tooltip({
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="mt-3 flex min-h-11 w-full items-center justify-center gap-1 rounded-md border border-gray-700 text-sm text-gray-200 md:hidden"
+          className="mt-3 flex min-h-11 w-full items-center justify-center gap-1 rounded-md border border-line text-sm text-ink md:hidden"
         >
           See month by month
           <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -353,8 +353,8 @@ export function Tooltip({
         </button>
       )}
 
-      <details className={`group mt-4 border-t border-gray-700/70 pt-3 ${expanded ? "" : "hidden"} md:block`}>
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-xs text-gray-400 md:min-h-0 hover:text-gray-200 [&::-webkit-details-marker]:hidden">
+      <details className={`group mt-4 border-t border-line/70 pt-3 ${expanded ? "" : "hidden"} md:block`}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-xs text-ink-muted md:min-h-0 hover:text-ink [&::-webkit-details-marker]:hidden">
           How this was calculated
           <svg className="h-3.5 w-3.5 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />

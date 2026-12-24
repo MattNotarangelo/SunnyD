@@ -12,7 +12,7 @@ export function SkinTypeSelector({ skinType, fitzpatrick, onChange }: Props) {
 
   return (
     <fieldset id="skin-type" className="scroll-mt-4">
-      <legend className="mb-2 flex items-center gap-1.5 text-sm font-medium text-gray-300">
+      <legend className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink-muted">
         Your skin type
         <span className="text-2xl leading-none" aria-hidden="true">
           {current.emoji}
@@ -35,8 +35,8 @@ export function SkinTypeSelector({ skinType, fitzpatrick, onChange }: Props) {
               <span
                 className={`flex h-11 flex-col items-center justify-center gap-1 rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber-400 ${
                   selected
-                    ? "border-amber-400 bg-gray-800"
-                    : "border-transparent hover:border-gray-600 hover:bg-gray-800/60"
+                    ? "border-amber-400 bg-control"
+                    : "border-transparent hover:border-line hover:bg-control/60"
                 }`}
               >
                 <span
@@ -44,7 +44,7 @@ export function SkinTypeSelector({ skinType, fitzpatrick, onChange }: Props) {
                   style={{ backgroundColor: s.tone }}
                   aria-hidden="true"
                 />
-                <span className={`text-[11px] leading-none ${selected ? "text-white font-semibold" : "text-gray-400"}`}>
+                <span className={`text-[11px] leading-none ${selected ? "text-ink font-semibold" : "text-ink-muted"}`}>
                   {s.numeral}
                 </span>
               </span>
@@ -52,10 +52,10 @@ export function SkinTypeSelector({ skinType, fitzpatrick, onChange }: Props) {
           );
         })}
       </div>
-      <p id="skin-type-desc" className="mt-2 text-sm text-gray-200">
+      <p id="skin-type-desc" className="mt-2 text-sm text-ink">
         {current.description}
       </p>
-      <p className="mt-0.5 text-xs text-gray-400">
+      <p className="mt-0.5 text-xs text-ink-muted">
         {skinType === 1
           ? "Needs the least sun to make vitamin D."
           : `Needs about ${multiplier}× as much sun as type I.`}

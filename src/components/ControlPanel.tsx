@@ -113,16 +113,16 @@ export function ControlPanel({
         aria-modal={isDrawer && open ? true : undefined}
         className={`
           fixed inset-y-0 left-0 z-40 w-80 max-w-[85vw]
-          bg-gray-900 text-white flex flex-col overflow-y-auto
+          bg-surface text-ink flex flex-col overflow-y-auto
           transition-transform duration-200 ease-in-out
           ${open ? "translate-x-0" : "-translate-x-full"}
-          md:static md:translate-x-0 md:border-r md:border-gray-700
+          md:static md:translate-x-0 md:border-r md:border-line
         `}
       >
-        <div className="px-4 py-4 border-b border-gray-700 flex items-center justify-between">
+        <div className="px-4 py-4 border-b border-line flex items-center justify-between">
           <div>
             <h1 className="font-wordmark text-[1.375rem] leading-7 font-normal text-amber-400">SunnyD</h1>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-ink-muted mt-0.5">
               How long in the sun for your daily vitamin D?
             </p>
           </div>
@@ -130,7 +130,7 @@ export function ControlPanel({
             ref={closeRef}
             onClick={onClose}
             aria-label="Close settings"
-            className="-m-2 grid h-11 w-11 place-items-center text-gray-400 hover:text-white md:hidden"
+            className="-m-2 grid h-11 w-11 place-items-center text-ink-muted hover:text-ink md:hidden"
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
@@ -158,8 +158,8 @@ export function ControlPanel({
             onClick={() => setColorblindMode(!colorblindMode)}
             className={`flex items-center justify-between text-xs px-3 py-1.5 pointer-coarse:min-h-11 rounded w-full transition-colors ${
               colorblindMode
-                ? "bg-amber-500 text-gray-900 font-medium"
-                : "bg-gray-700 text-gray-200 hover:bg-gray-600"
+                ? "bg-amber-500 text-surface font-medium"
+                : "bg-control text-ink hover:bg-control-hover"
             }`}
             aria-pressed={colorblindMode}
           >

@@ -25,8 +25,8 @@ interface Props {
 export function MonthSlider({ month, onChange }: Props) {
   return (
     <div>
-      <label htmlFor="month-slider" className="block text-sm font-medium text-gray-300 mb-1">
-        Month: <span className="text-white font-semibold">{MONTH_NAMES[month - 1]}</span>
+      <label htmlFor="month-slider" className="block text-sm font-medium text-ink-muted mb-1">
+        Month: <span className="text-ink font-semibold">{MONTH_NAMES[month - 1]}</span>
       </label>
       <input
         id="month-slider"
@@ -44,7 +44,7 @@ export function MonthSlider({ month, onChange }: Props) {
           <span
             key={i}
             className={`absolute text-[11px] -translate-x-1/2 ${
-              i + 1 === month ? "text-amber-400 font-semibold" : "text-gray-400"
+              i + 1 === month ? "text-amber-400 font-semibold" : "text-ink-muted"
             }`}
             style={{
               left: `calc(${THUMB_PX / 2}px + (100% - ${THUMB_PX}px) * ${i / (STOPS - 1)})`,
