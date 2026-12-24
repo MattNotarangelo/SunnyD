@@ -1,13 +1,9 @@
 import type { MonthMinutes } from "../api/estimate";
 import { minutesToColor } from "../model/colorScale";
+import { MONTH_NAMES } from "../model/months";
 import { isAchievable, needsSupplement, SUPPLEMENT_MINUTES } from "../model/thresholds";
 
 const MONTH_INITIALS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-const FULL_MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-
 /** Top of the chart; months at or above it render full-height. */
 const SCALE_MINUTES = 180;
 const MIN_BAR_PCT = 6;
@@ -25,7 +21,7 @@ interface Props {
 }
 
 function barTitle(m: MonthMinutes): string {
-  const name = FULL_MONTHS[m.month - 1];
+  const name = MONTH_NAMES[m.month - 1];
   if (!isAchievable(m.minutes)) return `${name}: not achievable`;
   if (m.minutes > SUPPLEMENT_MINUTES) return `${name}: ${Math.round(m.minutes)} min (over ${SUPPLEMENT_MINUTES})`;
   return `${name}: ${Math.round(m.minutes)} min`;
@@ -59,7 +55,7 @@ export function MonthChart({ monthly, currentMonth, onSelectMonth }: Props) {
                 className="group flex h-full flex-1 cursor-pointer items-end rounded-t-sm"
               >
                 <div
-                  className="w-full rounded-t-sm transition-[filter] group-hover:brightness-125"
+                  className="w-full forced-color-adjust-none rounded-t-sm transition-[filter] group-hover:brightness-125"
                   style={{
                     height: `${heightPct}%`,
                     backgroundColor: `rgb(${r},${g},${b})`,
@@ -88,7 +84,7 @@ export function MonthChart({ monthly, currentMonth, onSelectMonth }: Props) {
               <span className={`text-[11px] leading-none ${isCurrent ? "font-semibold text-amber-400" : "text-ink-muted"}`}>
                 {MONTH_INITIALS[m.month - 1]}
               </span>
-              <span className={`h-0.5 w-3 rounded-full ${isCurrent ? "bg-amber-400" : "bg-transparent"}`} />
+              <span className={`h-0.5 w-3 forced-color-adjust-none rounded-full ${isCurrent ? "bg-amber-400" : "bg-transparent"}`} />
             </span>
           );
         })}

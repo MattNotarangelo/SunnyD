@@ -1,9 +1,11 @@
 import "@fontsource-variable/bricolage-grotesque/wght.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { describeSunnyMonths, getEstimate, getMonthlyProfile, type MonthlyProfileResponse } from "../api/estimate";
 import type { ModelParams } from "../types";
 import { computeMinutes, type VitDResult } from "../model/vitd";
 import { weatherExposure } from "../model/weather";
+import { MONTH_NAMES } from "../model/months";
+import { allMonthsReady, subscribeToGrids } from "../model/gridData";
 import { isAchievable } from "../model/thresholds";
 import { skinTypeInfo } from "../model/skinTypes";
 import { reverseGeocode } from "../api/geocode";
@@ -15,6 +17,8 @@ interface Props {
   /** Place name from search; absent for map clicks and shared links. */
   label?: string | null;
   month: number;
+  /** Shown when `month` is not the one the visitor chose, because that is loading or failed. */
+  monthNotice?: ReactNode;
   modelParams: ModelParams;
   coveragePreset: string | null;
   /** False while the skin type is still the default or a shared link's. */
@@ -23,6 +27,7 @@ interface Props {
   onSheetHeight?: (px: number) => void;
   /** Tapping a month in the chart selects it. */
   onSelectMonth?: (month: number) => void;
+  shareUrl: () => string;
   onClose: () => void;
 }
 
@@ -59,11 +64,6 @@ function durationParts(minutes: number): { value: number; unit: string }[] {
   const m = total % 60;
   return m ? [{ value: h, unit: "h" }, { value: m, unit: "min" }] : [{ value: h, unit: "h" }];
 }
-
-const FULL_MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 function shortDuration(minutes: number): string {
   return `\u2248 ${durationParts(minutes).map((p) => `${p.value} ${p.unit}`).join(" ")}`;
@@ -106,11 +106,13 @@ export function Tooltip({
   lon,
   label,
   month,
+  monthNotice,
   modelParams,
   coveragePreset,
   skinTypeChosen,
   onSheetHeight,
   onSelectMonth,
+  shareUrl,
   onClose,
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -130,24 +132,29 @@ export function Tooltip({
   }, [lat, lon, label, pointKey]);
   const placeName = label ?? (found?.key === pointKey ? found.name : null);
 
-  // Share the current view (the URL already carries place, month and settings)
-  const [shared, setShared] = useState(false);
+  // Share the current view (the link carries place, month and settings)
+  const [shared, setShared] = useState<"copied" | "failed" | null>(null);
   useEffect(() => {
     if (!shared) return;
-    const t = window.setTimeout(() => setShared(false), 2000);
+    const t = window.setTimeout(() => setShared(null), 2000);
     return () => window.clearTimeout(t);
   }, [shared]);
   const share = async () => {
-    const url = window.location.href;
-    try {
-      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+    const url = shareUrl();
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      try {
         await navigator.share({ title: placeName ? `SunnyD: ${placeName}` : "SunnyD", url });
         return;
+      } catch (err) {
+        // Closed by the visitor, or already open after a double tap. Anything else: copy instead.
+        if (err instanceof DOMException && (err.name === "AbortError" || err.name === "InvalidStateError")) return;
       }
+    }
+    try {
       await navigator.clipboard.writeText(url);
-      setShared(true);
+      setShared("copied");
     } catch {
-      /* dismissed share sheet or blocked clipboard: nothing to report */
+      setShared("failed");
     }
   };
 
@@ -221,6 +228,19 @@ export function Tooltip({
   const monthName = new Date(2000, month - 1, 1).toLocaleString("en", { month: "long" });
   const hasProfile = profileKey === requestKey && profile !== null;
   const profileFailed = !hasProfile && profileErrorKey === requestKey;
+  useEffect(() => {
+    if (!profileFailed) return;
+    const retry = () => setProfileAttempt((n) => n + 1);
+    window.addEventListener("online", retry);
+    // The map's own loading may fetch what was missing
+    const unsubscribe = subscribeToGrids(() => {
+      if (allMonthsReady()) retry();
+    });
+    return () => {
+      window.removeEventListener("online", retry);
+      unsubscribe();
+    };
+  }, [profileFailed]);
   const sunny = hasProfile ? describeSunnyMonths(profile.monthly) : null;
   const skin = skinTypeInfo(skinType);
   const exposure =
@@ -242,7 +262,7 @@ export function Tooltip({
       </button>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-amber-400 break-words">{placeName ?? coords}</h2>
+          <h2 dir="auto" className="text-sm font-semibold text-amber-400 break-words">{placeName ?? coords}</h2>
           {placeName && <p className="text-xs text-ink-muted mt-0.5">{coords}</p>}
         </div>
         <button
@@ -254,7 +274,7 @@ export function Tooltip({
             <path d="M12.232 4.232a2.5 2.5 0 013.536 3.536l-1.225 1.224a.75.75 0 001.061 1.06l1.224-1.224a4 4 0 00-5.656-5.656l-3 3a4 4 0 00.225 5.865.75.75 0 00.977-1.138 2.5 2.5 0 01-.142-3.667l3-3z" />
             <path d="M11.603 7.963a.75.75 0 00-.977 1.138 2.5 2.5 0 01.142 3.667l-3 3a2.5 2.5 0 01-3.536-3.536l1.225-1.224a.75.75 0 00-1.061-1.06l-1.224 1.224a4 4 0 105.656 5.656l3-3a4 4 0 00-.225-5.865z" />
           </svg>
-          <span aria-live="polite">{shared ? "Link copied" : "Share"}</span>
+          <span aria-live="polite">{shared === "copied" ? "Link copied" : shared === "failed" ? "Couldn\u2019t copy" : "Share"}</span>
         </button>
         <button
           onClick={onClose}
@@ -263,6 +283,11 @@ export function Tooltip({
         >
           &times;
         </button>
+      </div>
+
+      {/* Sticky, so it stays in view when a short screen scrolls the card */}
+      <div role="status" className={monthNotice ? "sticky top-0 z-10 mt-3" : undefined}>
+        {monthNotice}
       </div>
 
       <div className="mt-4" aria-live="polite">
@@ -297,7 +322,7 @@ export function Tooltip({
 
       <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-muted">
         <span
-          className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/25"
+          className="h-2.5 w-2.5 shrink-0 forced-color-adjust-none rounded-full ring-1 ring-white/25"
           style={{ backgroundColor: skin.tone }}
           aria-hidden="true"
         />
@@ -312,7 +337,7 @@ export function Tooltip({
           {sunny && (
             <p className="mt-3 text-sm leading-snug text-ink">
               Sun is enough in {sunny.label === "the whole year" ? "every month" : <span className="whitespace-nowrap">{sunny.label}</span>}
-              <span className="text-ink-muted"> &middot; best {shortDuration(sunny.best.minutes)} in {FULL_MONTH_NAMES[sunny.best.month - 1]}</span>
+              <span className="text-ink-muted"> &middot; best {shortDuration(sunny.best.minutes)} in {MONTH_NAMES[sunny.best.month - 1]}</span>
             </p>
           )}
         </div>

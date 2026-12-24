@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useAppState } from './useAppState.ts';
 
@@ -142,5 +142,69 @@ describe('useAppState skinTypeChosen', () => {
 
     expect(result.current.skinType).toBe(5);
     expect(result.current.skinTypeChosen).toBe(false);
+  });
+});
+
+describe('useAppState with damaged or partial input', () => {
+  it.each(['null', '42', '{broken', '"text"'])('starts from defaults when saved state is %s', (saved) => {
+    localStorage.setItem('sunnyd_state', saved);
+
+    const { result } = renderHook(() => useAppState());
+
+    expect(result.current.skinType).toBe(2);
+    expect(result.current.coveragePreset).toBe('weather_adjusted');
+  });
+
+  it('treats blank parameters as missing, not zero', () => {
+    window.history.replaceState(null, '', '/?lat=&lon=&cov=&skin=');
+
+    const { result } = renderHook(() => useAppState());
+
+    expect(result.current.selLat).toBeNull();
+    expect(result.current.coverage).toBe(0.25);
+    expect(result.current.skinType).toBe(2);
+  });
+
+  it('keeps custom coverage from a shared link, which carries no preset', () => {
+    window.history.replaceState(null, '', '/?cov=0.4');
+
+    const { result } = renderHook(() => useAppState());
+
+    expect(result.current.coverage).toBe(0.4);
+    expect(result.current.coveragePreset).toBeNull();
+  });
+
+  it('uses the preset\'s own coverage when a link contradicts it', () => {
+    window.history.replaceState(null, '', '/?cov=0.05&preset=swimsuit');
+
+    const { result } = renderHook(() => useAppState());
+
+    expect(result.current.coverage).toBe(0.85);
+  });
+
+  it.each(['nonsense', 'constructor'])('treats unknown preset %s as custom coverage', (preset) => {
+    window.history.replaceState(null, '', `/?cov=0.4&preset=${preset}`);
+
+    const { result } = renderHook(() => useAppState());
+
+    expect(result.current.coverage).toBe(0.4);
+    expect(result.current.coveragePreset).toBeNull();
+  });
+
+  it('catches up after the browser refuses a URL update', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useAppState());
+    const spy = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
+      throw new DOMException('too many calls', 'SecurityError');
+    });
+
+    act(() => result.current.setMonth(8));
+    spy.mockRestore();
+
+    expect(result.current.month).toBe(8);
+    expect(new URL(result.current.shareUrl(8)).searchParams.get('month')).toBe('8');
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+    expect(new URLSearchParams(window.location.search).get('month')).toBe('8');
   });
 });

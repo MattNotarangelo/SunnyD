@@ -1,6 +1,11 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { AboutFailure } from "./components/AboutFailure";
 import { ControlPanel } from "./components/ControlPanel";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { LoadFailure } from "./components/LoadFailure";
 import { LoadingProgress } from "./components/LoadingProgress";
+import { LoadingScreen } from "./components/LoadingScreen";
+import { MapNotice } from "./components/MapNotice";
 import { MapView, type FocusTarget } from "./components/MapView";
 import { SearchBox } from "./components/SearchBox";
 import { useAppState } from "./hooks/useAppState";
@@ -8,7 +13,8 @@ import { useMethodology } from "./hooks/useMethodology";
 import { MonthStepper } from "./components/MonthStepper";
 import { CompactLegend } from "./components/CompactLegend";
 import { setColorPalette } from "./model/colorScale";
-import { loadMonth, monthReady, prefetchAllMonths } from "./model/gridData";
+import { MONTH_NAMES } from "./model/months";
+import { loadMonth, monthReady, prefetchAllMonths, subscribeToGrids } from "./model/gridData";
 import type { ModelParams } from "./types";
 
 interface ClickState {
@@ -62,44 +68,59 @@ export default function App() {
       }
     }
     setClickState(info);
+    setLocateError(null);
     state.setSelected(info?.lat ?? null, info?.lon ?? null);
   };
   const [panelOpen, setPanelOpen] = useState(false);
   const [sheetHeight, setSheetHeight] = useState(0);
   const onSheetHeight = useCallback((px: number) => setSheetHeight(px), []);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [ready, setReady] = useState(monthReady(state.month));
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [locateError, setLocateError] = useState<string | null>(null);
+  const [loadedMonth, setLoadedMonth] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+
+  // The month on the map: the chosen one, or the last one loaded until its data arrives
+  // Subscribed, because the estimate card and the prefetch load grids too
+  const selectedReady = useSyncExternalStore(subscribeToGrids, () => monthReady(state.month));
+  const month = selectedReady ? state.month : loadedMonth;
+  const paramsMonth = month ?? state.month;
+  const retry = () => setRetryCount((c) => c + 1);
 
   // Load current month's grids, then background-prefetch the rest
   useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(async () => {
       if (cancelled) return;
-      setLoadError(null);
+      setLoadError(false);
       if (monthReady(state.month)) {
-        setReady(true);
+        setLoadedMonth(state.month);
         prefetchAllMonths();
         return;
       }
 
-      setReady(false);
       try {
         await loadMonth(state.month);
         if (cancelled) return;
-        setReady(true);
+        setLoadedMonth(state.month);
         prefetchAllMonths();
       } catch (err) {
-        if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : "Failed to load data");
-        }
+        console.error("Month data failed to load", err);
+        if (!cancelled) setLoadError(true);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [state.month, retryCount]);
+  }, [state.month, selectedReady, retryCount]);
+
+  // Recover on our own when the connection comes back
+  useEffect(() => {
+    if (!loadError) return;
+    const onOnline = () => setRetryCount((c) => c + 1);
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [loadError]);
 
   const modelParams: ModelParams = useMemo(
     () => {
@@ -112,54 +133,44 @@ export default function App() {
       kMinutes: methodology.constants.K_minutes,
       encodingScale: methodology.encoding.scale,
       weatherAdjusted: state.coveragePreset === "weather_adjusted",
-      month: state.month,
+      month: paramsMonth,
       tempEncodingScale: methodology.encoding.temp_encoding_scale,
       tempOffset: methodology.encoding.temp_offset,
       colorPalette: state.colorblindMode ? "colorblind" : "default",
     };},
-    [methodology, state.month, state.coverage, state.coveragePreset, state.skinType, state.colorblindMode],
+    [methodology, paramsMonth, state.coverage, state.coveragePreset, state.skinType, state.colorblindMode],
   );
 
-  if (loadError) {
+  if (month === null) {
+    if (!loadError) return <LoadingScreen />;
     return (
-      <div className="h-full flex items-center justify-center bg-surface p-6" role="alert">
-        <div className="max-w-sm text-center">
-          <p className="text-lg font-semibold text-ink">Couldn&rsquo;t load the sun data</p>
-          <p className="text-sm mt-2 text-ink-muted">
-            SunnyD needs to download this month&rsquo;s climate data. Check your connection and try again.
-          </p>
-          <p className="text-xs mt-2 text-ink-muted">{loadError}</p>
-          <button
-            onClick={() => {
-              setLoadError(null);
-              setReady(false);
-              setRetryCount((c) => c + 1);
-            }}
-            className="mt-4 min-h-11 px-4 py-2 bg-amber-500 text-surface rounded hover:bg-amber-400 text-sm font-medium"
-          >
-            Try again
-          </button>
-        </div>
+      <div className="h-full flex flex-col items-center justify-center gap-6 bg-surface p-6">
+        <LoadFailure
+          title={`Couldn’t load the sun data for ${MONTH_NAMES[state.month - 1]}`}
+          message="Check your connection and try again, or choose another month."
+          onRetry={retry}
+        />
+        {/* The month is remembered between visits, so one bad file must not lock the visitor out */}
+        <MonthStepper month={state.month} onChange={state.setMonth} />
       </div>
     );
   }
 
-  if (!ready) {
-    return (
-      <div className="h-full flex items-center justify-center bg-surface">
-        <div className="text-center">
-          <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-ink-muted text-sm mt-3" role="status">Loading sun data&hellip;</p>
-        </div>
-      </div>
+  const monthNotice =
+    month === state.month ? null : loadError ? (
+      <MapNotice
+        message={`Couldn\u2019t load ${MONTH_NAMES[state.month - 1]}. Still showing ${MONTH_NAMES[month - 1]}.`}
+        action={{ label: "Try again", onClick: retry }}
+      />
+    ) : (
+      <MapNotice message={`Loading ${MONTH_NAMES[state.month - 1]}\u2026 Still showing ${MONTH_NAMES[month - 1]}.`} />
     );
-  }
 
   return (
     <div className="h-full flex relative">
       <LoadingProgress />
       {/* Top controls: settings (small screens) + search; the map's geolocate sits to the right */}
-      <div className="fixed top-3 left-3 right-[4.25rem] z-20 flex gap-2 md:left-[21.5rem] md:right-auto md:w-72">
+      <div className="fixed top-3 left-3 right-[4.25rem] z-30 flex gap-2 md:left-[21.5rem] md:right-auto md:w-72">
         <button
           onClick={() => setPanelOpen(true)}
           aria-label="Settings"
@@ -196,6 +207,21 @@ export default function App() {
         <CompactLegend colorblindMode={state.colorblindMode} />
       </div>
 
+      {/* Below the month row on small screens, below search on larger ones. An open estimate can
+          cover this, so it carries the month notice itself. */}
+      <div
+        role="status"
+        className={`fixed top-[7.5rem] left-3 right-3 flex flex-col gap-2 md:top-16 md:left-[21.5rem] md:right-auto md:w-72 ${
+          // Over a fully expanded estimate, but only while it can be dismissed: it may cover the sheet's Close
+          locateError ? "z-25" : "z-10"
+        }`}
+      >
+        {!click && monthNotice}
+        {locateError && (
+          <MapNotice message={locateError} action={{ label: "Dismiss", onClick: () => setLocateError(null) }} />
+        )}
+      </div>
+
       <ControlPanel
         methodology={methodology}
         month={state.month}
@@ -211,35 +237,63 @@ export default function App() {
         onClose={() => setPanelOpen(false)}
         onAbout={() => setAboutOpen(true)}
       />
-      <MapView
-        month={state.month}
-        modelParams={modelParams}
-        onMapClick={(info) => setClick(info)}
-        focus={focus}
-        selected={click}
-        bottomInset={sheetHeight}
-      />
-      {!click && !seenPoint && (
-        <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-2.5 text-center shadow-lg md:absolute md:bottom-8 md:left-80 md:right-0">
-          <p className="text-sm font-semibold text-amber-400 md:hidden">SunnyD: how long in the sun for your daily vitamin D?</p>
-          <p className="text-sm text-ink">Tap anywhere on the map, or search a place, to see your number.</p>
-        </div>
-      )}
+      <ErrorBoundary
+        fallback={
+          <div className="flex flex-1 items-center justify-center bg-surface p-6">
+            <LoadFailure
+              title="The map can’t be shown"
+              message="It needs WebGL, which may be turned off or unsupported in this browser. You can still search for a place to see your number."
+            />
+          </div>
+        }
+      >
+        <MapView
+          month={month}
+          modelParams={modelParams}
+          onMapClick={(info) => setClick(info)}
+          onLocateError={setLocateError}
+          focus={focus}
+          selected={click}
+          bottomInset={sheetHeight}
+        />
+        {!click && !seenPoint && (
+          <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-2.5 text-center shadow-lg md:absolute md:bottom-8 md:left-80 md:right-0">
+            <p className="text-sm font-semibold text-amber-400 md:hidden">SunnyD: how long in the sun for your daily vitamin D?</p>
+            <p className="text-sm text-ink">Tap anywhere on the map, or search a place, to see your number.</p>
+          </div>
+        )}
+      </ErrorBoundary>
       {click && (
-        <Suspense fallback={null}>
-          <Tooltip
-            lat={click.lat}
-            lon={click.lon}
-            label={click.label}
-            month={state.month}
-            modelParams={modelParams}
-            coveragePreset={state.coveragePreset}
-            skinTypeChosen={state.skinTypeChosen}
-            onSheetHeight={onSheetHeight}
-            onSelectMonth={state.setMonth}
-            onClose={() => setClick(null)}
-          />
-        </Suspense>
+        <ErrorBoundary
+          resetKey={JSON.stringify([click.lat, click.lon, month, modelParams])}
+          fallback={
+            <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 rounded-t-2xl border-t border-line bg-surface p-4 md:absolute md:inset-x-auto md:bottom-4 md:left-[21rem] md:w-80 md:rounded-lg md:border">
+              {monthNotice}
+              <LoadFailure
+                title="Couldn’t open this estimate"
+                message="Check your connection, then reload. Your place and settings are kept."
+                onClose={() => setClick(null)}
+              />
+            </div>
+          }
+        >
+          <Suspense fallback={null}>
+            <Tooltip
+              lat={click.lat}
+              lon={click.lon}
+              label={click.label}
+              month={month}
+              monthNotice={monthNotice}
+              modelParams={modelParams}
+              coveragePreset={state.coveragePreset}
+              skinTypeChosen={state.skinTypeChosen}
+              onSheetHeight={onSheetHeight}
+              onSelectMonth={state.setMonth}
+              shareUrl={() => state.shareUrl(month)}
+              onClose={() => setClick(null)}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Buy Me a Coffee */}
@@ -257,9 +311,13 @@ export default function App() {
       </a>
 
       {aboutOpen && (
-        <Suspense fallback={null}>
-          <AboutModal onClose={() => setAboutOpen(false)} modelVersion={methodology.model_version} />
-        </Suspense>
+        <ErrorBoundary
+          fallback={<AboutFailure onClose={() => setAboutOpen(false)} />}
+        >
+          <Suspense fallback={null}>
+            <AboutModal onClose={() => setAboutOpen(false)} modelVersion={methodology.model_version} />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </div>
   );

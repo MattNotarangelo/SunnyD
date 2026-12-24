@@ -48,10 +48,17 @@ function parseHeader(buf: ArrayBuffer): GridHeader {
 
 const TOTAL_GRIDS = 24; // 12 months × 2 layers
 
-type LoadingCallback = (loaded: number, total: number) => void;
+type LoadingCallback = (loaded: number, total: number, pending: number) => void;
 let onProgress: LoadingCallback | null = null;
+const listeners = new Set<() => void>();
 
-/** Register a callback to observe grid loading progress (loaded out of 24). */
+/** Calls back whenever grids start, finish or fail. Returns the unsubscribe function. */
+export function subscribeToGrids(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+/** Register a callback to observe grid loading: loaded out of 24, and how many are still in flight. */
 export function setProgressCallback(cb: LoadingCallback | null): void {
   onProgress = cb;
   // Report what's already loaded; grids may finish before a listener registers
@@ -59,13 +66,14 @@ export function setProgressCallback(cb: LoadingCallback | null): void {
 }
 
 function notifyProgress(): void {
+  for (const listener of listeners) listener();
   if (!onProgress) return;
   let loaded = 0;
   for (let m = 1; m <= 12; m++) {
     if (cache.uv.has(m)) loaded++;
     if (cache.temp.has(m)) loaded++;
   }
-  onProgress(loaded, TOTAL_GRIDS);
+  onProgress(loaded, TOTAL_GRIDS, inflight.uv.size + inflight.temp.size);
 }
 
 // ── Per-month cache ──────────────────────────────────────────────────
@@ -86,16 +94,14 @@ const MAX_RETRIES = 2;
 const BASE_DELAY_MS = 1000;
 
 function isRetryable(error: unknown): boolean {
+  // fetch rejects with a TypeError on network failure; the message varies by browser
+  if (error instanceof TypeError) return true;
   if (error instanceof Error) {
-    // Retry on network errors (TypeError from fetch) or 5xx status codes
-    if (error.message.includes("fetch") || error.message.includes("network")) {
-      return true;
-    }
     // Match our own "Grid fetch failed" messages with 5xx status
     const statusMatch = error.message.match(/\((\d+)\)$/);
     if (statusMatch) {
       const status = parseInt(statusMatch[1], 10);
-      return status >= 500;
+      return status >= 500 || status === 408 || status === 429;
     }
   }
   return false;
@@ -103,6 +109,60 @@ function isRetryable(error: unknown): boolean {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const STALL_SECONDS = 15;
+const OWN_STALL_SECONDS = 60;
+let chunksReceived = 0;
+
+/**
+ * Download a grid, giving up only when no grid has received data for STALL_SECONDS.
+ * Shared across grids because the browser queues them: a slow link is not a stall.
+ * A grid that has begun arriving also gives up on its own silence, after longer: on a slow
+ * link its turn to receive data can be many seconds apart.
+ * Counts ticks, not clock time, so time spent asleep or in the background is not a stall either.
+ */
+async function download(url: string, name: string): Promise<ArrayBuffer> {
+  const controller = new AbortController();
+  let seen = chunksReceived;
+  let quietSeconds = 0;
+  let started = false;
+  let ownQuietSeconds = 0;
+  const watchdog = setInterval(() => {
+    quietSeconds = chunksReceived === seen ? quietSeconds + 1 : 0;
+    seen = chunksReceived;
+    if (started) ownQuietSeconds++;
+    if (quietSeconds >= STALL_SECONDS || ownQuietSeconds >= OWN_STALL_SECONDS) controller.abort();
+  }, 1000);
+  try {
+    const resp = await fetch(url, { signal: controller.signal });
+    if (!resp.ok) throw new Error(`Grid fetch failed: ${name} (${resp.status})`);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const reader = resp.body?.getReader();
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunksReceived++;
+      started = true;
+      ownQuietSeconds = 0;
+      chunks.push(value);
+      size += value.byteLength;
+    }
+    const out = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return out.buffer;
+  } catch (err) {
+    // A TypeError, like other network failures, so it is retried
+    if (controller.signal.aborted) throw new TypeError(`Grid download stalled: ${name}`);
+    throw err;
+  } finally {
+    clearInterval(watchdog);
+  }
 }
 
 /**
@@ -130,12 +190,12 @@ async function fetchWithRetry(url: string, layer: Layer, month: number): Promise
   let lastError: unknown;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const resp = await fetch(url);
-      if (!resp.ok) {
-        throw new Error(`Grid fetch failed: ${layer}_${month}.bin (${resp.status})`);
+      const buf = await download(url, `${layer}_${month}.bin`);
+      const header = buf.byteLength >= HEADER_BYTES ? parseHeader(buf) : null;
+      // An HTML fallback page or undecoded file would otherwise read as real UV values
+      if (!header || buf.byteLength !== HEADER_BYTES + header.nlat * header.nlon * 2) {
+        throw new Error(`Grid data is invalid: ${layer}_${month}.bin`);
       }
-      const buf = await resp.arrayBuffer();
-      const header = parseHeader(buf);
       const data = decodeSpatialDelta(buf, header);
       return { header, data };
     } catch (err) {
@@ -160,13 +220,14 @@ async function fetchMonthGrid(layer: Layer, month: number): Promise<MonthGrid> {
     promise = fetchWithRetry(url, layer, month)
       .then((grid) => {
         cache[layer].set(month, grid);
-        notifyProgress();
         return grid;
       })
       .finally(() => {
         inflight[layer].delete(month);
+        notifyProgress();
       });
     inflight[layer].set(month, promise);
+    notifyProgress();
   }
   return promise;
 }
@@ -193,10 +254,8 @@ export function allMonthsReady(): boolean {
 
 /** Background-load all remaining months (non-blocking). */
 export function prefetchAllMonths(): void {
-  for (let m = 1; m <= 12; m++) {
-    fetchMonthGrid("uv", m);
-    fetchMonthGrid("temp", m);
-  }
+  // A month that fails here is fetched again, and reported, when it is needed
+  loadAllMonths().catch((err: unknown) => console.error("Month prefetch failed", err));
 }
 
 /** Load all 12 months for both layers. Returns when complete. */
