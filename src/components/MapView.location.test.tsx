@@ -20,8 +20,9 @@ const fake = vi.hoisted(() => {
     addLayer: () => {},
     isSourceLoaded: () => true,
     getCanvas: () => document.createElement("canvas"),
-    getContainer: () => ({ clientHeight: 800 }),
-    project: () => ({ x: 0, y: fake.y }),
+    getContainer: () => ({ clientWidth: fake.width, clientHeight: 800 }),
+    resize: vi.fn(),
+    project: () => ({ x: fake.x, y: fake.y }),
     touchZoomRotate: { disableRotation: () => {} },
     keyboard: { disableRotation: () => {} },
   };
@@ -29,6 +30,8 @@ const fake = vi.hoisted(() => {
     map,
     /** Screen position of the selected point. */
     y: 300,
+    x: 100,
+    width: 375,
     fire: (type: string, arg?: unknown) => [...(listeners.get(type) ?? [])].forEach((fn) => fn(arg)),
     /** MapLibre renders the locate button inside this. */
     container: null as HTMLElement | null,
@@ -58,7 +61,7 @@ const position = { coords: { latitude: 51.507351, longitude: -0.127758 } };
 const pressLocate = () => fireEvent.click(fake.container!.querySelector("button")!);
 
 beforeEach(() => {
-  fake.y = 300;
+  Object.assign(fake, { x: 100, y: 300, width: 375 });
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -104,4 +107,31 @@ it("reveals a new point and one the sheet grows over, but not one panned away fr
 
   rerender(<MapView {...props} selected={lisbon} bottomInset={500} />);
   expect(fake.map.easeTo).toHaveBeenCalledTimes(3);
+});
+
+it("drops a pending location once another place was chosen, even if it is closed again", () => {
+  const onMapClick = vi.fn();
+  const onLocateError = vi.fn();
+  const all = { ...props, onMapClick, onLocateError };
+  const { rerender } = render(<MapView {...all} />);
+  pressLocate();
+  rerender(<MapView {...all} selected={lisbon} />);
+  rerender(<MapView {...all} selected={null} />);
+  act(() => fake.fire("geolocate", position));
+  act(() => fake.fire("error", { code: 3 }));
+  expect(onMapClick).not.toHaveBeenCalled();
+  expect(onLocateError).not.toHaveBeenCalled();
+});
+
+it("reveals again after rotation, but not after panning sideways", () => {
+  const { rerender } = render(<MapView {...props} selected={london} bottomInset={300} />);
+  act(() => fake.fire("style.load"));
+
+  fake.x = -200;
+  rerender(<MapView {...props} selected={london} bottomInset={600} />);
+  expect(fake.map.easeTo).not.toHaveBeenCalled();
+
+  Object.assign(fake, { x: 300, y: 54, width: 667 });
+  rerender(<MapView {...props} selected={london} bottomInset={250} />);
+  expect(fake.map.easeTo).toHaveBeenCalledTimes(1);
 });

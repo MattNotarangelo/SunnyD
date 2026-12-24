@@ -1,8 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { approximatePosition } from "../model/location";
-
-/** Covers a permission prompt left unanswered, which the browser's own timeout ignores. */
-const GIVE_UP_MS = 15_000;
+import { LOCATE_TIMEOUT_MS, approximatePosition, locateErrorMessage } from "../model/location";
 
 interface Props {
   onLocated: (point: { lat: number; lon: number }) => void;
@@ -14,8 +11,8 @@ interface Props {
  */
 export function FirstVisitHint({ onLocated }: Props) {
   const [attempt, setAttempt] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const locating = attempt > 0 && !failed;
+  const [error, setError] = useState<string | null>(null);
+  const locating = attempt > 0 && !error;
   const located = useEffectEvent(onLocated);
 
   // One request per attempt. Giving up only changes the message: a late "Allow" still
@@ -23,17 +20,18 @@ export function FirstVisitHint({ onLocated }: Props) {
   useEffect(() => {
     if (attempt === 0) return;
     let active = true;
-    const fail = () => {
-      if (active) setFailed(true);
+    const fail = (err?: GeolocationPositionError) => {
+      if (active) setError(locateErrorMessage(err?.code));
     };
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         if (active) located(approximatePosition(pos));
       },
       fail,
-      { timeout: GIVE_UP_MS },
+      { timeout: LOCATE_TIMEOUT_MS },
     );
-    const timer = window.setTimeout(fail, GIVE_UP_MS);
+    // The browser's timeout doesn't cover a permission prompt left unanswered
+    const timer = window.setTimeout(() => fail(), LOCATE_TIMEOUT_MS);
     return () => {
       active = false;
       window.clearTimeout(timer);
@@ -43,10 +41,10 @@ export function FirstVisitHint({ onLocated }: Props) {
   const locate = () => {
     if (locating) return;
     if (!navigator.geolocation) {
-      setFailed(true);
+      setError(locateErrorMessage());
       return;
     }
-    setFailed(false);
+    setError(null);
     setAttempt((n) => n + 1);
   };
 
@@ -63,9 +61,7 @@ export function FirstVisitHint({ onLocated }: Props) {
         {locating ? "Finding your location\u2026" : "Use my location"}
       </button>
       <p role="status" className="text-sm text-balance text-ink-muted">
-        {failed && (
-          <span className="mt-2 block">Couldn&rsquo;t get your location. Search for your town instead.</span>
-        )}
+        {error && <span className="mt-2 block">{error}</span>}
       </p>
     </div>
   );

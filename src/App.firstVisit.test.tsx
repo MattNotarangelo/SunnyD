@@ -62,16 +62,23 @@ describe("first visit", () => {
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
 
     act(() => getCurrentPosition.mock.calls[0][1]());
-    expect(screen.getByText(/Search for your town instead/)).toBeTruthy();
+    expect(screen.getByText(/Couldn’t find your location/)).toBeTruthy();
     fireEvent.click(locateButton());
     expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it("explains that location is blocked", () => {
+    render(<App />);
+    fireEvent.click(locateButton());
+    act(() => getCurrentPosition.mock.calls[0][1]({ code: 1 }));
+    expect(screen.getByText(/allow location in your browser settings/)).toBeTruthy();
   });
 
   it("fails when the browser has no geolocation", () => {
     Reflect.deleteProperty(navigator, "geolocation");
     render(<App />);
     fireEvent.click(locateButton());
-    expect(screen.getByText(/Search for your town instead/)).toBeTruthy();
+    expect(screen.getByText(/Couldn’t find your location/)).toBeTruthy();
   });
 
   it("gives up when the permission prompt is never answered", () => {
@@ -79,7 +86,7 @@ describe("first visit", () => {
     render(<App />);
     fireEvent.click(locateButton());
     act(() => void vi.advanceTimersByTime(15_000));
-    expect(screen.getByText(/Search for your town instead/)).toBeTruthy();
+    expect(screen.getByText(/Couldn’t find your location/)).toBeTruthy();
 
     // Allowing late still works
     act(() => getCurrentPosition.mock.calls[0][0](HOME));

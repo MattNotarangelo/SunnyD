@@ -156,7 +156,9 @@ function initState(): AppState {
   // no flag, so a stored non-default type counts as chosen.
   const storedSkin = clampInt(stored.skinType, 1, 6);
   const skinTypeChosen =
-    stored.skinTypeChosen ?? (storedSkin !== null && storedSkin !== DEFAULTS.skinType);
+    typeof stored.skinTypeChosen === "boolean"
+      ? stored.skinTypeChosen
+      : storedSkin !== null && storedSkin !== DEFAULTS.skinType;
   const skinType =
     (skinTypeChosen ? storedSkin : null) ?? clampInt(url.skinType, 1, 6) ?? storedSkin ?? DEFAULTS.skinType;
   const parsedPreset = parsePreset(merged.coveragePreset);
