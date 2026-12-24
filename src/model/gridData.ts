@@ -263,9 +263,10 @@ function monthsFrom(from: number): number[] {
 /**
  * Background-load the remaining months one at a time, nearest to `from` first,
  * so a month the visitor asks for doesn't compete with every other download.
+ * Leaves `from` to the caller, who has just tried it: if it failed, retrying would hold up the rest.
  */
 export async function prefetchAllMonths(from: number, signal: AbortSignal): Promise<void> {
-  for (const month of monthsFrom(from)) {
+  for (const month of monthsFrom(from).slice(1)) {
     if (signal.aborted) return;
     try {
       await loadMonth(month);

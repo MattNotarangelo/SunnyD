@@ -86,6 +86,7 @@ export default function App() {
   const [locateError, setLocateError] = useState<string | null>(null);
   const [loadedMonth, setLoadedMonth] = useState<number | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [mapFailed, setMapFailed] = useState(false);
   const startedRef = useRef(false);
   const [retryCount, setRetryCount] = useState(0);
 
@@ -151,15 +152,16 @@ export default function App() {
   );
 
   // Until there is a month to show; the controls stay usable, so one bad file can be stepped past
+  const dataFailed = month === null && loadError;
   const firstLoad =
-    month !== null ? null : loadError ? (
+    month !== null ? null : dataFailed ? (
       <LoadFailure
         title={`Couldn’t load the sun data for ${MONTH_NAMES[state.month - 1]}`}
-        message="Check your connection and try again, or choose another month."
+        message={`Check your connection and try again, or choose another month.${click ? " Your estimate will open once a month loads." : ""}`}
         onRetry={retry}
       />
     ) : (
-      <FirstLoadNotice />
+      <FirstLoadNotice pointChosen={click !== null} />
     );
 
   const monthNotice =
@@ -244,13 +246,23 @@ export default function App() {
         onAbout={() => setAboutOpen(true)}
       />
       <ErrorBoundary
+        onError={() => setMapFailed(true)}
         fallback={
-          <div className="flex flex-1 flex-col items-center justify-center gap-6 bg-surface p-6">
-            <LoadFailure
-              title="The map can’t be shown"
-              message="Check your connection and reload. If that doesn’t help, WebGL may be turned off or unsupported in this browser. You can still search for a place to see your number."
-            />
-            {firstLoad}
+          <div className="flex flex-1 flex-col items-center justify-center-safe gap-6 overflow-y-auto bg-surface px-6 pt-[7.5rem] pb-6 md:pt-16">
+            {dataFailed ? (
+              <LoadFailure
+                title={`Couldn’t load the map or the sun data for ${MONTH_NAMES[state.month - 1]}`}
+                message="Check your connection, then reload. Your place and settings are kept."
+              />
+            ) : (
+              <>
+                <LoadFailure
+                  title="The map can’t be shown"
+                  message="Check your connection and reload. If that doesn’t help, WebGL may be turned off or unsupported in this browser. You can still search for a place to see your number."
+                />
+                {firstLoad}
+              </>
+            )}
           </div>
         }
       >
@@ -273,22 +285,23 @@ export default function App() {
         </Suspense>
         {firstLoad && (
           <div className="pointer-events-none fixed inset-x-0 top-[7.5rem] bottom-0 z-[5] flex items-center justify-center px-6 py-2 md:top-16 md:left-80 [@media(max-height:500px)]:items-start">
-            {loadError ? (
+            {dataFailed ? (
               <div className="pointer-events-auto rounded-xl border border-line bg-surface p-6 shadow-lg">{firstLoad}</div>
             ) : (
               firstLoad
             )}
           </div>
         )}
-        {!click && !seenPoint && !(firstLoad && loadError) && (
-          <FirstVisitHint
-            onLocated={(point) => {
-              setClick({ ...point, fromHint: true });
-              setFocus({ ...point, zoom: 5 });
-            }}
-          />
-        )}
       </ErrorBoundary>
+      {!click && !seenPoint && (
+        <FirstVisitHint
+          hidden={mapFailed || dataFailed}
+          onLocated={(point) => {
+            setClick({ ...point, fromHint: true });
+            setFocus({ ...point, zoom: 5 });
+          }}
+        />
+      )}
       {click && month !== null && (
         <ErrorBoundary
           resetKey={JSON.stringify([click.lat, click.lon, month, modelParams])}

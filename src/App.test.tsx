@@ -124,7 +124,7 @@ describe('App when data fails to load', () => {
     render(<App />);
 
     expect(await screen.findByText(/map can’t be shown/)).toBeTruthy();
-    expect(screen.queryByText(/Tap anywhere on the map/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use my location' })).toBeNull();
     expect(screen.getByRole('combobox')).toBeTruthy();
   });
 
@@ -179,6 +179,47 @@ describe('App while data loads', () => {
     await act(async () => arrive());
     expect(screen.getByTestId('map').textContent).toBe('1');
     expect(screen.queryByText(/Loading sun data/)).toBeNull();
+  });
+
+  it('says a place chosen early will open, then opens it', async () => {
+    let arrive = () => {};
+    grids.loadMonth.mockImplementation((m: number) => new Promise<void>((resolve) => {
+      arrive = () => { grids.ready.add(m); resolve(); };
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('map'));
+    expect(screen.getByText(/Your estimate will open when it arrives/)).toBeTruthy();
+
+    await waitFor(() => expect(grids.loadMonth).toHaveBeenCalled());
+    await act(async () => arrive());
+    expect(await screen.findByTestId('estimate')).toBeTruthy();
+  });
+
+  it.each([
+    ['the first month', () => grids.loadMonth.mockRejectedValue(new TypeError('Failed to fetch')), /Couldn’t load the sun data/],
+    ['the map', () => { map.broken = true; }, /map can’t be shown/],
+  ])('keeps a location request when %s fails', async (_name, fail, message) => {
+    const getCurrentPosition = vi.fn();
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } });
+    fail();
+    render(<App />);
+    fireEvent.click(screen.getByText('Use my location'));
+    await screen.findByText(message);
+    expect(screen.queryByRole('button', { name: /location/ })).toBeNull();
+
+    act(() => getCurrentPosition.mock.calls[0][0]({ coords: { latitude: 51.5, longitude: -0.12 } }));
+
+    expect(window.location.search).toContain('lat=51.5&lon=-0.12');
+    Reflect.deleteProperty(navigator, 'geolocation');
+  });
+
+  it('shows one error when the map and the first month both fail', async () => {
+    map.broken = true;
+    grids.loadMonth.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<App />);
+
+    await screen.findByText(/map or the sun data for January/);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
   it('downloads only the month a slider drag ends on', async () => {

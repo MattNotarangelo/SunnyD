@@ -169,9 +169,9 @@ describe('grid loading', () => {
 
     it('goes one month at a time, nearest first, sharing downloads with the year view', async () => {
       stubFetch();
-      const { prefetchAllMonths, loadAllMonths, allMonthsReady } = await load();
+      const { loadMonth, prefetchAllMonths, loadAllMonths, allMonthsReady } = await load();
 
-      const done = Promise.all([prefetchAllMonths(12, signal), loadAllMonths(12, signal)]);
+      const done = loadMonth(12).then(() => Promise.all([prefetchAllMonths(12, signal), loadAllMonths(12, signal)]));
       await vi.runAllTimersAsync();
       await done;
 
@@ -180,7 +180,7 @@ describe('grid loading', () => {
       expect(allMonthsReady()).toBe(true);
     });
 
-    it('carries on past a month that fails', async () => {
+    it('carries on past a month that fails, without retrying the one that was chosen', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       stubFetch(7);
       const { prefetchAllMonths, monthReady } = await load();
@@ -189,8 +189,9 @@ describe('grid loading', () => {
       await vi.runAllTimersAsync();
       await done;
 
+      expect(months).not.toContain(6);
       expect(monthReady(7)).toBe(false);
-      expect([1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12].every(monthReady)).toBe(true);
+      expect([1, 2, 3, 4, 5, 8, 9, 10, 11, 12].every(monthReady)).toBe(true);
     });
 
     it('starts no more months once the visitor picks another', async () => {
@@ -204,7 +205,7 @@ describe('grid loading', () => {
       await vi.runAllTimersAsync();
       await Promise.all([prefetch, yearView]);
 
-      expect(months).toEqual([1]);
+      expect(months).toEqual([2]);
     });
   });
 });

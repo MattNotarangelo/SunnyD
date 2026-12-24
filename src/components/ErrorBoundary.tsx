@@ -4,6 +4,7 @@ interface Props {
   fallback: ReactNode;
   /** Tries the children again when this changes. */
   resetKey?: string;
+  onError?: () => void;
   children: ReactNode;
 }
 
@@ -17,6 +18,10 @@ export class ErrorBoundary extends Component<Props, { failed: boolean; resetKey?
 
   static getDerivedStateFromProps(props: Props, state: { resetKey?: string }) {
     return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey };
+  }
+
+  componentDidCatch() {
+    this.props.onError?.();
   }
 
   render() {

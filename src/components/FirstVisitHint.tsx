@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { LOCATE_TIMEOUT_MS, approximatePosition, locateErrorMessage } from "../model/location";
 
 interface Props {
+  /** Out of sight but still mounted, so a location already asked for isn't dropped. */
+  hidden: boolean;
   onLocated: (point: { lat: number; lon: number }) => void;
 }
 
@@ -9,7 +11,7 @@ interface Props {
  * First-visit prompt: gets the visitor to a place. The map behind it stays usable.
  * Unmounts once a place is chosen, which also drops any location still pending.
  */
-export function FirstVisitHint({ onLocated }: Props) {
+export function FirstVisitHint({ hidden, onLocated }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const locating = attempt > 0 && !error;
@@ -50,7 +52,7 @@ export function FirstVisitHint({ onLocated }: Props) {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-3 text-center shadow-lg md:absolute md:left-80 md:right-0 md:max-w-md">
+    <div hidden={hidden} className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-3 text-center shadow-lg md:absolute md:left-80 md:right-0 md:max-w-md">
       <p className="text-sm font-semibold text-amber-400 md:hidden">SunnyD: how long in the sun for your daily vitamin D?</p>
       <p className="text-sm text-balance text-ink">Tap anywhere on the map, or search a place, to see your number.</p>
       <button

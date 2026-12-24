@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 const SLOW_AFTER_MS = 8000;
 
 /** Shown over the map until the first month arrives. */
-export function FirstLoadNotice() {
+export function FirstLoadNotice({ pointChosen }: { pointChosen: boolean }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
@@ -15,6 +15,7 @@ export function FirstLoadNotice() {
       <div className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" />
       <p className="text-sm text-ink" role="status">
         Loading sun data&hellip;
+        {pointChosen && " Your estimate will open when it arrives."}
         {slow && " Your connection looks slow. The first month is about 1 MB."}
       </p>
     </div>
