@@ -43,7 +43,7 @@ export function AboutModal({ onClose, modelVersion }: Props) {
           &times;
         </button>
 
-        <h2 id="about-title" className="text-xl font-bold text-amber-400 mb-1">SunnyD</h2>
+        <h2 id="about-title" className="font-wordmark text-[1.375rem] leading-7 font-normal text-amber-400 mb-1">SunnyD</h2>
         <p className="text-sm text-ink-muted mb-4">Global Vitamin D Sun Exposure Estimator</p>
 
         <div className="space-y-3 text-sm text-ink-muted">

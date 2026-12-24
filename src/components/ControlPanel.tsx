@@ -121,7 +121,7 @@ export function ControlPanel({
       >
         <div className="px-4 py-4 border-b border-line flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold text-amber-400">SunnyD</h1>
+            <h1 className="font-wordmark text-[1.375rem] leading-7 font-normal text-amber-400">SunnyD</h1>
             <p className="text-xs text-ink-muted mt-0.5">
               How long in the sun for your daily vitamin D?
             </p>

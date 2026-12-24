@@ -52,7 +52,8 @@ function formatCoords(lat: number, lon: number): string {
 
 /** Rounded, human duration: whole minutes under an hour, nearest 5 min above. */
 function durationParts(minutes: number): { value: number; unit: string }[] {
-  if (minutes < 60) return [{ value: Math.max(1, Math.round(minutes)), unit: "min" }];
+  const whole = Math.round(minutes);
+  if (whole < 60) return [{ value: Math.max(1, whole), unit: "min" }];
   const total = Math.round(minutes / 5) * 5;
   const h = Math.floor(total / 60);
   const m = total % 60;
@@ -268,12 +269,13 @@ export function Tooltip({
         <p className="text-xs text-ink-muted">Midday sun needed</p>
         {answer.achievable ? (
           <>
-            <p className="mt-1.5 font-display text-3xl font-semibold leading-tight tracking-tight text-ink lining-nums tabular-nums">
-              <span className="mr-1 font-normal text-ink-muted">{answer.minutes < 1 ? "<" : "\u2248"}</span>
+            <p className="mt-1.5 whitespace-nowrap font-display text-3xl font-semibold leading-tight tracking-tight text-ink lining-nums tabular-nums">
+              <span className="font-normal text-ink-muted">{answer.minutes < 1 ? "<" : "\u2248"}</span>
               {durationParts(answer.minutes).map((part, i) => (
-                <span key={i} className={i > 0 ? "ml-1.5" : undefined}>
-                  {part.value}
-                  <span className="ml-0.5 text-xl font-medium tracking-normal text-ink-muted">{part.unit}</span>
+                <span key={i}>
+                  {" "}
+                  <span className="font-figure text-[1.1em] font-normal leading-none tracking-normal">{part.value}</span>
+                  <span className="text-xl font-medium tracking-normal text-ink-muted"> {part.unit}</span>
                 </span>
               ))}
             </p>

@@ -1,9 +1,13 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
+@import "@fontsource/shrikhand/latin-400.css";
 
 @theme {
-  /* Display role: the answer figure. Loaded on demand by the tooltip. */
+  /* Display role: the answer line around the figure. Loaded on demand by the tooltip. */
   --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Brand role: the wordmark and the answer's number. Single weight: pair with font-normal. */
+  --font-wordmark: "Shrikhand", var(--font-sans);
+  --font-figure: "Shrikhand", var(--font-display);
 
   /* Warm neutrals */
   --color-surface: #1f1712;
