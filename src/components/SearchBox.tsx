@@ -87,20 +87,20 @@ export function SearchBox({ onSelect }: Props) {
         aria-autocomplete="list"
         aria-controls="search-results"
         aria-activedescendant={open && results[highlighted] ? `search-option-${highlighted}` : undefined}
-        className="h-11 w-full rounded-lg border border-gray-700 bg-gray-900/95 px-3 text-base text-white shadow-lg placeholder-gray-400 focus:border-amber-400 md:h-10 md:text-sm"
+        className="h-11 w-full rounded-lg border border-line bg-surface/95 px-3 text-base text-ink shadow-lg placeholder-ink-muted focus:border-amber-400 md:h-10 md:text-sm"
       />
       {open && (
         <ul
           role="listbox"
           id="search-results"
           aria-label="Places"
-          className="absolute inset-x-0 mt-1 overflow-hidden rounded-lg border border-gray-700 bg-gray-900 shadow-xl"
+          className="absolute inset-x-0 mt-1 overflow-hidden rounded-lg border border-line bg-surface shadow-xl"
         >
           {error && (
             <li className="px-3 py-2 text-sm text-rose-400 md:text-xs">Search failed — try again</li>
           )}
           {!error && results.length === 0 && (
-            <li className="px-3 py-2 text-sm text-gray-400 md:text-xs">No results</li>
+            <li className="px-3 py-2 text-sm text-ink-muted md:text-xs">No results</li>
           )}
           {results.map((r, i) => (
             <li
@@ -114,7 +114,7 @@ export function SearchBox({ onSelect }: Props) {
               }}
               onMouseEnter={() => setHighlighted(i)}
               className={`cursor-pointer truncate px-3 py-2 text-sm pointer-coarse:py-3 md:text-xs ${
-                i === highlighted ? "bg-gray-700 text-white" : "text-gray-300"
+                i === highlighted ? "bg-control text-ink" : "text-ink-muted"
               }`}
             >
               {r.label}

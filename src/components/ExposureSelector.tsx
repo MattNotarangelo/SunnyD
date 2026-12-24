@@ -8,7 +8,7 @@ const PRESET_LABELS: Record<string, string> = {
 
 const optionClass = (active: boolean) =>
   `w-full py-1.5 pointer-coarse:py-3 px-3 rounded text-sm text-left transition-colors flex items-center ${
-    active ? "bg-amber-500 text-gray-900 font-medium" : "bg-gray-700 text-gray-200 hover:bg-gray-600"
+    active ? "bg-amber-500 text-surface font-medium" : "bg-control text-ink hover:bg-control-hover"
   }`;
 
 const pct = (fraction: number) => `${Math.round(fraction * 100)}%`;
@@ -38,10 +38,10 @@ export function ExposureSelector({ coverage, coveragePreset, presets, onChange }
 
   return (
     <div role="group" aria-labelledby="exposure-label">
-      <p id="exposure-label" className="text-sm font-medium text-gray-300 mb-1">
+      <p id="exposure-label" className="text-sm font-medium text-ink-muted mb-1">
         Skin exposure{" "}
         {coveragePreset !== "weather_adjusted" && (
-          <span className="text-gray-400 text-xs">({pct(coverage)} of skin)</span>
+          <span className="text-ink-muted text-xs">({pct(coverage)} of skin)</span>
         )}
       </p>
       <div className="flex flex-col gap-1.5">
@@ -78,7 +78,7 @@ export function ExposureSelector({ coverage, coveragePreset, presets, onChange }
             }}
             aria-pressed={isCustom}
             className={`py-1.5 pointer-coarse:py-3 px-3 rounded text-sm transition-colors ${
-              isCustom ? "bg-amber-500 text-gray-900 font-medium" : "bg-gray-700 text-gray-200 hover:bg-gray-600"
+              isCustom ? "bg-amber-500 text-surface font-medium" : "bg-control text-ink hover:bg-control-hover"
             }`}
           >
             Custom
@@ -96,12 +96,12 @@ export function ExposureSelector({ coverage, coveragePreset, presets, onChange }
               aria-invalid={customError}
               aria-describedby={customError ? "exposure-error" : undefined}
               onChange={(e) => applyCustom(e.target.value)}
-              className={`w-full bg-gray-700 text-white text-base md:text-sm rounded pl-2 pr-7 py-1.5 pointer-coarse:py-2.5
+              className={`w-full bg-control text-ink placeholder-ink-muted text-base md:text-sm rounded pl-2 pr-7 py-1.5 pointer-coarse:py-2.5
                          border ${
-                           customError ? "border-rose-400" : "border-gray-600 focus:border-amber-400"
+                           customError ? "border-rose-400" : "border-line focus:border-amber-400"
                          }`}
             />
-            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-sm text-gray-400">%</span>
+            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-sm text-ink-muted">%</span>
           </div>
         </div>
         {customError && (
