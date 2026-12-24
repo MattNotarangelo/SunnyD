@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { act, render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { Tooltip } from './Tooltip.tsx';
+import { setColorPalette } from '../model/colorScale.ts';
 import { getEstimate, getMonthlyProfile } from '../api/estimate.ts';
 import type { EstimateResponse, ModelParams } from '../types.ts';
 
@@ -23,6 +24,7 @@ vi.mock('../model/gridData.ts', async (importOriginal) => ({
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  setColorPalette('default');
   grids.allReady = false;
 });
 
@@ -61,6 +63,20 @@ describe('Tooltip answer', () => {
     [90, '≈ 1 h 30 min'],
   ])('shows %s minutes as "%s"', (minutes, text) => {
     expect(answerFor(minutes)).toBe(text);
+  });
+});
+
+describe('Tooltip answer colour', () => {
+  it.each([
+    ['default', 5, 'rgb(34, 139, 34)', 'rgb(0, 0, 0)'],
+    ['default', 241, 'rgb(120, 10, 10)', 'rgb(255, 255, 255)'],
+    ['colorblind', 5, 'rgb(253, 231, 37)', 'rgb(0, 0, 0)'],
+    ['colorblind', 241, 'rgb(30, 0, 50)', 'rgb(255, 255, 255)'],
+  ] as const)('%s palette, %s minutes: fill %s, text %s', (palette, minutes, fill, text) => {
+    setColorPalette(palette);
+    answerFor(minutes);
+    const { style } = screen.getByText('Midday sun needed').parentElement!;
+    expect([style.backgroundColor, style.color]).toEqual([fill, text]);
   });
 });
 

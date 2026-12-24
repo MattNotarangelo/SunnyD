@@ -6,6 +6,7 @@ import { computeMinutes, type VitDResult } from "../model/vitd";
 import { weatherExposure } from "../model/weather";
 import { MONTH_NAMES } from "../model/months";
 import { allMonthsReady, subscribeToGrids } from "../model/gridData";
+import { minutesToColor, textColorOn } from "../model/colorScale";
 import { isAchievable } from "../model/thresholds";
 import { skinTypeInfo } from "../model/skinTypes";
 import { reverseGeocode } from "../api/geocode";
@@ -245,6 +246,8 @@ export function Tooltip({
     r.constants_used.K_minutes,
   );
   const answer = toAnswer(result, displayCover);
+  // The answer sits on its own map colour, so card, map and chart read as one scale
+  const answerRgb = minutesToColor(answer.achievable ? answer.minutes : null, !answer.achievable, false);
   const coords = formatCoords(lat, lon);
 
   const monthName = new Date(2000, month - 1, 1).toLocaleString("en", { month: "long" });
@@ -284,7 +287,7 @@ export function Tooltip({
       </button>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 ref={headingRef} tabIndex={-1} dir="auto" className="outline-none! text-sm font-semibold text-amber-400 break-words">{placeName ?? coords}</h2>
+          <h2 ref={headingRef} tabIndex={-1} dir="auto" className="outline-none! text-sm font-semibold text-ink break-words">{placeName ?? coords}</h2>
           {placeName && <p className="text-xs text-ink-muted mt-0.5">{coords}</p>}
         </div>
         <button
@@ -312,30 +315,34 @@ export function Tooltip({
         {monthNotice}
       </div>
 
-      <div className="mt-4" aria-live="polite">
-        <p className="text-xs text-ink-muted">Midday sun needed</p>
+      <div
+        className="-mx-4 mt-3 border-y border-white/20 px-4 py-3 transition-[background-color]"
+        style={{ backgroundColor: `rgb(${answerRgb.slice(0, 3).join(",")})`, color: textColorOn(answerRgb) }}
+        aria-live="polite"
+      >
+        <p className="text-xs">Midday sun needed</p>
         {answer.achievable ? (
           <>
-            <p className="mt-1.5 whitespace-nowrap font-display text-3xl font-semibold leading-tight tracking-tight text-ink lining-nums tabular-nums">
-              <span className="font-normal text-ink-muted">{answer.minutes < 1 ? "<" : "\u2248"}</span>
+            <p className="mt-1.5 whitespace-nowrap font-display text-3xl font-semibold leading-tight tracking-tight lining-nums tabular-nums">
+              <span className="font-normal">{answer.minutes < 1 ? "<" : "\u2248"}</span>
               {durationParts(answer.minutes).map((part, i) => (
                 <span key={i}>
                   {" "}
                   <span className="font-figure text-[1.1em] font-normal leading-none tracking-normal">{part.value}</span>
-                  <span className="text-xl font-medium tracking-normal text-ink-muted"> {part.unit}</span>
+                  <span className="text-xl font-medium tracking-normal"> {part.unit}</span>
                 </span>
               ))}
             </p>
-            <p className="mt-2.5 text-sm leading-snug text-pretty text-ink-muted">
+            <p className="mt-2.5 text-sm leading-snug text-pretty">
               per day in {monthName}, to make about 1,000 IU of vitamin D.
             </p>
           </>
         ) : (
           <>
-            <p className="mt-1.5 font-display text-3xl font-semibold leading-tight tracking-tight text-ink">
+            <p className="mt-1.5 font-display text-3xl font-semibold leading-tight tracking-tight">
               Not achievable
             </p>
-            <p className="mt-2 text-sm leading-snug text-pretty text-ink-muted">
+            <p className="mt-2 text-sm leading-snug text-pretty">
               {monthName}: {answer.reason.charAt(0).toLowerCase() + answer.reason.slice(1)}
             </p>
           </>

@@ -27,7 +27,8 @@ export function getEstimate(params: {
   const safeHD = isNaN(hDMonth) ? 0 : hDMonth;
 
   const temperature = samplePoint("temp", month, lat, normLon, TEMP_ENC_SCALE, TEMP_OFFSET);
-  const safeTemp = isNaN(temperature) ? null : Math.round(temperature * 10) / 10;
+  // Unrounded: the map and chart use the exact value, and the card must agree with them
+  const safeTemp = isNaN(temperature) ? null : temperature;
 
   const kSkin = METHODOLOGY.fitzpatrick_table[String(skinType)] ?? 1;
   const result = computeMinutes(safeHD, kSkin, coverage, METHODOLOGY.constants.K_minutes);

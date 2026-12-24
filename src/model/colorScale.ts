@@ -89,6 +89,19 @@ export function minutesToColor(
   return lerpStops(t);
 }
 
+/**
+ * Black or white, whichever contrasts more with an sRGB fill. Pure black and white
+ * guarantee at least 4.5:1 on any colour; the theme's softer ink would not.
+ */
+export function textColorOn([r, g, b]: readonly number[]): "#000" | "#fff" {
+  const [lr, lg, lb] = [r, g, b].map((c) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  // 0.179 is the luminance where black and white contrast equally
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb > 0.179 ? "#000" : "#fff";
+}
+
 /** Generate a legend with N evenly-spaced entries. */
 export function legendEntries(n: number): { minutes: number; color: string }[] {
   const entries: { minutes: number; color: string }[] = [];
