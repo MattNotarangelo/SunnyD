@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { minutesToColor, legendEntries, minutesToColorPacked, setColorPalette, getColorPalette, getActiveDarkRgb } from './colorScale.ts';
+import { minutesToColor, legendEntries, minutesToColorPacked, setColorPalette, getColorPalette, getActiveDarkRgb, textColorOn } from './colorScale.ts';
 
 // Reset to default palette before each test to prevent cross-test pollution
 beforeEach(() => {
@@ -251,5 +251,22 @@ describe('colorblind palette', () => {
     const cbColor = minutesToColor(60, false, false);
 
     expect(cbColor).not.toEqual(defaultColor);
+  });
+});
+
+describe('textColorOn', () => {
+  const luminance = (rgb: number[]) => {
+    const [r, g, b] = rgb.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  it.each(["default", "colorblind"] as const)('keeps text at 4.5:1 across the whole %s scale', (palette) => {
+    setColorPalette(palette);
+    for (let minutes = 1; minutes <= 241; minutes++) {
+      const fill = minutesToColor(minutes, false, false).slice(0, 3);
+      const l = luminance(fill);
+      const contrast = textColorOn(fill) === "#000" ? (l + 0.05) / 0.05 : 1.05 / (l + 0.05);
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
