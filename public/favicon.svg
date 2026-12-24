@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512" role="img" aria-label="Sun face icon">
+  <defs>
+    <radialGradient id="sunFaceGrad" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FFE047" />
+      <stop offset="75%" stop-color="#FFC400" />
+      <stop offset="100%" stop-color="#FFA800" />
+    </radialGradient>
+    <polygon id="sunRay" points="100,1.5 113.8,36 86.2,36" />
+  </defs>
+
+  
+  <g fill="#FF8F1C" stroke="#D96B00" stroke-width="2.2" stroke-linejoin="round">
+    <use href="#sunRay" transform="rotate(0 100 100)" />
+    <use href="#sunRay" transform="rotate(22.5 100 100)" />
+    <use href="#sunRay" transform="rotate(45 100 100)" />
+    <use href="#sunRay" transform="rotate(67.5 100 100)" />
+    <use href="#sunRay" transform="rotate(90 100 100)" />
+    <use href="#sunRay" transform="rotate(112.5 100 100)" />
+    <use href="#sunRay" transform="rotate(135 100 100)" />
+    <use href="#sunRay" transform="rotate(157.5 100 100)" />
+    <use href="#sunRay" transform="rotate(180 100 100)" />
+    <use href="#sunRay" transform="rotate(202.5 100 100)" />
+    <use href="#sunRay" transform="rotate(225 100 100)" />
+    <use href="#sunRay" transform="rotate(247.5 100 100)" />
+    <use href="#sunRay" transform="rotate(270 100 100)" />
+    <use href="#sunRay" transform="rotate(292.5 100 100)" />
+    <use href="#sunRay" transform="rotate(315 100 100)" />
+    <use href="#sunRay" transform="rotate(337.5 100 100)" />
+  </g>
+
+  
+  <circle cx="100" cy="100" r="69" fill="url(#sunFaceGrad)" stroke="#E68A00" stroke-width="2" />
+
+  
+  <g fill="none" stroke="#262B33" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 60 72 Q 74 62 88 68" />
+    <path d="M 112 68 Q 126 62 140 72" />
+    <path d="M 96 72 L 96 103 Q 96 112 88 115 Q 84 117 89 121 Q 95 124 103 121" />
+  </g>
+
+  
+  <g fill="#262B33">
+    <rect x="65" y="79" width="16" height="24" rx="8" />
+    <rect x="119" y="79" width="16" height="24" rx="8" />
+  </g>
+  <g fill="#FFF3B0" opacity="0.7">
+    <circle cx="73" cy="86" r="2.6" />
+    <circle cx="127" cy="86" r="2.6" />
+  </g>
+
+  
+  <path d="M 68 131 Q 100 151 132 131" fill="none" stroke="#262B33" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
