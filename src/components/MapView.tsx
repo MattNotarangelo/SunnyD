@@ -26,7 +26,8 @@ export interface FocusTarget {
 }
 
 interface Props {
-  month: number;
+  /** Null until a month has loaded: the basemap shows without the sun layer. */
+  month: number | null;
   modelParams: ModelParams;
   onMapClick: (info: ClickInfo) => void;
   onLocateError: (message: string) => void;
@@ -84,7 +85,7 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
 
   const updateTileSource = useCallback(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || monthRef.current === null) return;
 
     versionRef.current += 1;
     const url = `sunnyd://{z}/{x}/{y}?month=${monthRef.current}&_v=${versionRef.current}`;

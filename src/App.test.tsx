@@ -6,6 +6,7 @@ import App from './App.tsx';
 const grids = vi.hoisted(() => ({ ready: new Set<number>(), loadMonth: vi.fn(), listeners: new Set<() => void>() }));
 
 vi.mock('./model/gridData', () => ({
+  MONTH_SETTLE_MS: 150,
   loadMonth: grids.loadMonth,
   monthReady: (m: number) => grids.ready.has(m),
   prefetchAllMonths: () => {},
@@ -92,7 +93,7 @@ describe('App when data fails to load', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
 
-    expect((await screen.findByTestId('map')).textContent).toBe('2');
+    await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('2'));
   });
 
   it('brings back a failed estimate when the month changes', async () => {
@@ -113,7 +114,7 @@ describe('App when data fails to load', () => {
 
     fireEvent(window, new Event('online'));
 
-    expect(await screen.findByTestId('map')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('1'));
   });
 
   it('keeps search usable when the map cannot start', async () => {
@@ -157,5 +158,36 @@ describe('App when data fails to load', () => {
 
     expect(screen.queryByText(/Couldn’t open this page/)).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+describe('App while data loads', () => {
+  it('shows the controls and map before the first month arrives', async () => {
+    let arrive = () => {};
+    grids.loadMonth.mockImplementation((m: number) => new Promise<void>((resolve) => {
+      arrive = () => { grids.ready.add(m); resolve(); };
+    }));
+    render(<App />);
+
+    expect((await screen.findByTestId('map')).textContent).toBe('');
+    expect(screen.getByText(/Loading sun data/)).toBeTruthy();
+    expect(screen.getByRole('combobox')).toBeTruthy();
+
+    await waitFor(() => expect(grids.loadMonth).toHaveBeenCalled());
+    await act(async () => arrive());
+    expect(screen.getByTestId('map').textContent).toBe('1');
+    expect(screen.queryByText(/Loading sun data/)).toBeNull();
+  });
+
+  it('downloads only the month a slider drag ends on', async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('1'));
+    grids.loadMonth.mockClear();
+
+    const slider = screen.getByLabelText(/^Month/);
+    for (const m of ['4', '5', '6', '7']) fireEvent.change(slider, { target: { value: m } });
+
+    await waitFor(() => expect(screen.getByTestId('map').textContent).toBe('7'));
+    expect(new Set(grids.loadMonth.mock.calls.map(([m]) => m))).toEqual(new Set([7]));
   });
 });

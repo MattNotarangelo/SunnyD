@@ -204,9 +204,12 @@ export function Tooltip({
   const requestKey = `${lat}:${lon}:${skinType}:${coverageForCalc}:${modelParams.weatherAdjusted}`;
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     const key = requestKey;
     getMonthlyProfile({
+      month,
+      signal,
       lat,
       lon,
       skinType,
@@ -214,17 +217,17 @@ export function Tooltip({
       weatherAdjusted: modelParams.weatherAdjusted,
     })
       .then((p) => {
-        if (!cancelled) {
+        if (!signal.aborted) {
           setProfile(p);
           setProfileKey(key);
         }
       })
       .catch(() => {
         // The answer above still stands; only the year view is missing
-        if (!cancelled) setProfileErrorKey(key);
+        if (!signal.aborted) setProfileErrorKey(key);
       });
-    return () => { cancelled = true; };
-  }, [lat, lon, skinType, coverageForCalc, modelParams.weatherAdjusted, requestKey, profileAttempt]);
+    return () => controller.abort();
+  }, [month, lat, lon, skinType, coverageForCalc, modelParams.weatherAdjusted, requestKey, profileAttempt]);
 
   const serverTemp = r.intermediate.temperature ?? null;
   const displayCover =

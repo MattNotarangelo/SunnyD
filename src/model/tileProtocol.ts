@@ -2,7 +2,6 @@ import { addProtocol } from "maplibre-gl";
 import type { ModelParams } from "../types";
 import { minutesToColorPacked } from "./colorScale";
 import { sampleTile } from "./gridData";
-import { buildRawPng } from "./rawPng";
 import { weatherExposure } from "./weather";
 
 const TILE_SIZE = 256;
@@ -19,8 +18,8 @@ export function setModelParams(params: ModelParams) {
  * Single-pass colorize: reads raw uint16 grid samples, computes minutes inline,
  * looks up color from the pre-computed LUT, and writes packed RGBA via Uint32Array.
  */
-function colorize(uvU16: Uint16Array, tempU16: Uint16Array | null, params: ModelParams): ArrayBuffer {
-  const rgba = new Uint8Array(PIXEL_COUNT * 4);
+function colorize(uvU16: Uint16Array, tempU16: Uint16Array | null, params: ModelParams): ImageData {
+  const rgba = new Uint8ClampedArray(PIXEL_COUNT * 4);
   const rgba32 = new Uint32Array(rgba.buffer);
 
   const { kSkin, kMinutes, fCover, encodingScale, weatherAdjusted, tempEncodingScale, tempOffset } = params;
@@ -46,7 +45,7 @@ function colorize(uvU16: Uint16Array, tempU16: Uint16Array | null, params: Model
     }
   }
 
-  return buildRawPng(rgba, TILE_SIZE, TILE_SIZE);
+  return new ImageData(rgba, TILE_SIZE, TILE_SIZE);
 }
 
 function parseTileUrl(url: string): { month: number; z: number; x: number; y: number } {
@@ -72,6 +71,7 @@ export function registerProtocol() {
       ? sampleTile("temp", month, z, x, y)
       : null;
 
-    return { data: colorize(uvU16, tempU16, currentParams) };
+    // MapLibre takes an ImageBitmap as is, so no image encode/decode round trip
+    return { data: await createImageBitmap(colorize(uvU16, tempU16, currentParams)) };
   });
 }
