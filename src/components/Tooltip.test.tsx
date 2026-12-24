@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { Tooltip } from './Tooltip.tsx';
 import { getEstimate } from '../api/estimate.ts';
@@ -10,15 +10,7 @@ vi.mock('../api/estimate.ts', async (importOriginal) => ({
   getMonthlyProfile: () => new Promise(() => {}),
 }));
 
-beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-});
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanup);
 
 function answerFor(minutes: number) {
   // With a unit dose, multiplier and cover, K_minutes is the answer
