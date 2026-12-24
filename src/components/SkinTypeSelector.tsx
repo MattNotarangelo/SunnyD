@@ -29,6 +29,8 @@ export function SkinTypeSelector({ skinType, fitzpatrick, onChange }: Props) {
                 value={s.type}
                 checked={selected}
                 onChange={() => onChange(s.type)}
+                // A checked radio fires no change event, but clicking it confirms the assumed type
+                onClick={() => selected && onChange(s.type)}
                 className="peer sr-only"
                 aria-label={`Type ${s.numeral}: ${s.description}`}
               />

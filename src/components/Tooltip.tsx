@@ -10,12 +10,15 @@ import { isAchievable } from "../model/thresholds";
 import { skinTypeInfo } from "../model/skinTypes";
 import { reverseGeocode } from "../api/geocode";
 import { MonthChart } from "./MonthChart";
+import { SkinTypePrompt } from "./SkinTypePrompt";
 
 interface Props {
   lat: number;
   lon: number;
   /** Place name from search; absent for map clicks and shared links. */
   label?: string | null;
+  /** Take over keyboard focus on open, if the control that opened the card is gone. */
+  focusOnOpen?: boolean;
   month: number;
   /** Shown when `month` is not the one the visitor chose, because that is loading or failed. */
   monthNotice?: ReactNode;
@@ -23,6 +26,7 @@ interface Props {
   coveragePreset: string | null;
   /** False while the skin type is still the default or a shared link's. */
   skinTypeChosen: boolean;
+  onSkinType: (skinType: number) => void;
   /** Reports how much of the map the sheet covers on small screens (0 on desktop). */
   onSheetHeight?: (px: number) => void;
   /** Tapping a month in the chart selects it. */
@@ -105,17 +109,29 @@ export function Tooltip({
   lat,
   lon,
   label,
+  focusOnOpen = false,
   month,
   monthNotice,
   modelParams,
   coveragePreset,
   skinTypeChosen,
+  onSkinType,
   onSheetHeight,
   onSelectMonth,
   shareUrl,
   onClose,
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const skinRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // Only when nothing else has focus, e.g. not while typing in the search box
+    if (focusOnOpen && document.activeElement === document.body) {
+      headingRef.current?.focus({ preventScroll: true });
+    }
+  }, [focusOnOpen]);
+
   // Small screens open as a peek (answer only); the year and details expand in place
   const [expanded, setExpanded] = useState(false);
 
@@ -262,7 +278,7 @@ export function Tooltip({
       </button>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 dir="auto" className="text-sm font-semibold text-amber-400 break-words">{placeName ?? coords}</h2>
+          <h2 ref={headingRef} tabIndex={-1} dir="auto" className="outline-none! text-sm font-semibold text-amber-400 break-words">{placeName ?? coords}</h2>
           {placeName && <p className="text-xs text-ink-muted mt-0.5">{coords}</p>}
         </div>
         <button
@@ -320,15 +336,29 @@ export function Tooltip({
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-muted">
-        <span
-          className="h-2.5 w-2.5 shrink-0 forced-color-adjust-none rounded-full ring-1 ring-white/25"
-          style={{ backgroundColor: skin.tone }}
-          aria-hidden="true"
-        />
-        <span>
-          {skinTypeChosen ? "For" : "Assuming"} skin type {skin.numeral} &middot; {exposure}
-        </span>
+      <div ref={skinRef} tabIndex={-1} className="mt-3 outline-none!">
+        {skinTypeChosen ? (
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-muted">
+            <span
+              className="h-2.5 w-2.5 shrink-0 forced-color-adjust-none rounded-full ring-1 ring-white/25"
+              style={{ backgroundColor: skin.tone }}
+              aria-hidden="true"
+            />
+            <span>
+              For skin type {skin.numeral} &middot; {exposure}
+            </span>
+          </div>
+        ) : (
+          <SkinTypePrompt
+            assumedType={skin.type}
+            exposure={exposure}
+            onPick={(type) => {
+              // The buttons unmount on pick: keep keyboard focus in the card
+              skinRef.current?.focus({ preventScroll: true });
+              onSkinType(type);
+            }}
+          />
+        )}
       </div>
 
       {hasProfile && (

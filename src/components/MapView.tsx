@@ -1,6 +1,7 @@
 import maplibregl from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ModelParams } from "../types";
+import { approximatePosition } from "../model/location";
 import { registerProtocol, setModelParams } from "../model/tileProtocol";
 
 const SOURCE_ID = "sunnyd-source";
@@ -46,6 +47,9 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
   const monthRef = useRef(month);
   const paramsRef = useRef(modelParams);
   const onMapClickRef = useRef(onMapClick);
+  const selectedRef = useRef(selected);
+  // The point and sheet height last checked by the reveal effect
+  const revealedRef = useRef<{ point: ClickInfo | null; inset: number }>({ point: null, inset: 0 });
   const onLocateErrorRef = useRef(onLocateError);
   const focusRef = useRef<FocusTarget | null>(focus ?? null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -64,6 +68,10 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
   useEffect(() => {
     onMapClickRef.current = onMapClick;
   }, [onMapClick]);
+
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
 
   useEffect(() => {
     onLocateErrorRef.current = onLocateError;
@@ -134,7 +142,8 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     markerRef.current.setLngLat([selected.lon, selected.lat]).addTo(map);
   }, [selected, mapReady]);
 
-  // Keep the selected point visible above a bottom sheet (small screens)
+  // Keep the selected point visible above a bottom sheet (small screens): when it is newly
+  // chosen, or when the sheet grows over it. Otherwise the visitor may have panned away.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !selected || bottomInset <= 0) return;
@@ -142,7 +151,10 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     const reveal = () => {
       const { y } = map.project([selected.lon, selected.lat]);
       const h = map.getContainer().clientHeight;
-      if (y > h - bottomInset - 32 || y < TOP_CHROME_PX) {
+      const visibleAbove = (inset: number) => y >= TOP_CHROME_PX && y <= h - inset - 32;
+      const last = revealedRef.current;
+      revealedRef.current = { point: selected, inset: bottomInset };
+      if (!visibleAbove(bottomInset) && (last.point !== selected || visibleAbove(last.inset))) {
         map.easeTo({
           center: [selected.lon, selected.lat],
           // Centre the point in the band between the top controls and the sheet
@@ -215,12 +227,24 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     const geolocate = new maplibregl.GeolocateControl({
       positionOptions: { enableHighAccuracy: false },
       trackUserLocation: false,
-      fitBoundsOptions: { maxZoom: 5 },
     });
+    // The handler below moves the map instead: the control would put the exact position in the
+    // URL hash, and move even when another place has been chosen while waiting
+    geolocate._updateCamera = () => {};
     map.addControl(geolocate, "top-right");
+    // Remember what was selected when the button was pressed
+    let selectedAtRequest: ClickInfo | null = null;
+    const container = containerRef.current;
+    const onLocateClick = (e: MouseEvent) => {
+      if ((e.target as Element).closest(".maplibregl-ctrl-geolocate")) selectedAtRequest = selectedRef.current;
+    };
+    container.addEventListener("click", onLocateClick, true);
     geolocate.on("geolocate", (pos) => {
-      const lon = (((pos.coords.longitude % 360) + 540) % 360) - 180;
-      onMapClickRef.current({ lat: pos.coords.latitude, lon });
+      // Another place was chosen while waiting: that choice wins
+      if (selectedRef.current && selectedRef.current !== selectedAtRequest) return;
+      const point = approximatePosition(pos);
+      map.flyTo({ center: [point.lon, point.lat], zoom: 5 });
+      onMapClickRef.current(point);
     });
 
     geolocate.on("error", (err: GeolocationPositionError) => {
@@ -292,6 +316,7 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     });
 
     return () => {
+      container.removeEventListener("click", onLocateClick, true);
       clearTimeout(redrawTimer);
       clearInterval(restoreTimer);
       canvas.removeEventListener("keydown", onKeyDown);

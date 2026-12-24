@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AboutFailure } from "./components/AboutFailure";
 import { ControlPanel } from "./components/ControlPanel";
+import { FirstVisitHint } from "./components/FirstVisitHint";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadFailure } from "./components/LoadFailure";
 import { LoadingProgress } from "./components/LoadingProgress";
@@ -21,6 +22,8 @@ interface ClickState {
   lat: number;
   lon: number;
   label?: string | null;
+  /** Chosen with the first-visit button, which unmounts and drops keyboard focus. */
+  fromHint?: boolean;
 }
 
 const SEEN_POINT_KEY = "sunnyd_seen_point";
@@ -257,10 +260,12 @@ export default function App() {
           bottomInset={sheetHeight}
         />
         {!click && !seenPoint && (
-          <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-2.5 text-center shadow-lg md:absolute md:bottom-8 md:left-80 md:right-0">
-            <p className="text-sm font-semibold text-amber-400 md:hidden">SunnyD: how long in the sun for your daily vitamin D?</p>
-            <p className="text-sm text-ink">Tap anywhere on the map, or search a place, to see your number.</p>
-          </div>
+          <FirstVisitHint
+            onLocated={(point) => {
+              setClick({ ...point, fromHint: true });
+              setFocus({ ...point, zoom: 5 });
+            }}
+          />
         )}
       </ErrorBoundary>
       {click && (
@@ -282,11 +287,13 @@ export default function App() {
               lat={click.lat}
               lon={click.lon}
               label={click.label}
+              focusOnOpen={click.fromHint}
               month={month}
               monthNotice={monthNotice}
               modelParams={modelParams}
               coveragePreset={state.coveragePreset}
               skinTypeChosen={state.skinTypeChosen}
+              onSkinType={state.setSkinType}
               onSheetHeight={onSheetHeight}
               onSelectMonth={state.setMonth}
               shareUrl={() => state.shareUrl(month)}
