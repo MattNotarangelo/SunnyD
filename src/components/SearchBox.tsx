@@ -117,7 +117,7 @@ export function SearchBox({ onSelect }: Props) {
         aria-expanded={showResults}
         aria-autocomplete="list"
         aria-controls="search-results"
-        aria-activedescendant={showResults ? `search-option-${highlighted}` : undefined}
+        aria-activedescendant={showResults && status === "done" ? `search-option-${highlighted}` : undefined}
         className="h-11 w-full rounded-lg border border-line bg-surface/95 px-3 text-base text-ink shadow-lg placeholder-ink-muted focus:border-amber-400 md:h-10 md:text-sm"
       />
       {/* Always mounted, so screen readers announce the message when it appears */}
@@ -149,6 +149,7 @@ export function SearchBox({ onSelect }: Props) {
           role="listbox"
           id="search-results"
           aria-label="Places"
+          aria-busy={status === "loading"}
           className="absolute inset-x-0 mt-1 max-h-[50dvh] overflow-y-auto rounded-lg border border-line bg-surface shadow-xl"
         >
           {results.map((r, i) => (
@@ -157,14 +158,15 @@ export function SearchBox({ onSelect }: Props) {
               id={`search-option-${i}`}
               role="option"
               dir="auto"
-              aria-selected={i === highlighted}
+              aria-selected={status === "done" && i === highlighted}
               onMouseDown={(e) => {
                 e.preventDefault();
                 select(r);
               }}
               onMouseEnter={() => setHighlighted(i)}
               className={`cursor-pointer break-words px-3 py-2 text-sm pointer-coarse:py-3 md:text-xs ${
-                i === highlighted ? "bg-control text-ink" : "text-ink-muted"
+                // Dimmed and unselected while they belong to the previous query, as Enter ignores them
+                status === "loading" ? "text-ink-muted opacity-50" : i === highlighted ? "bg-control text-ink" : "text-ink-muted"
               }`}
             >
               {r.label}

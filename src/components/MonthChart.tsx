@@ -84,7 +84,7 @@ export function MonthChart({ monthly, currentMonth, onSelectMonth }: Props) {
               <span className={`text-[11px] leading-none ${isCurrent ? "font-semibold text-amber-400" : "text-ink-muted"}`}>
                 {MONTH_INITIALS[m.month - 1]}
               </span>
-              <span className={`h-0.5 w-3 rounded-full ${isCurrent ? "bg-amber-400" : "bg-transparent"}`} />
+              <span className={`h-0.5 w-3 forced-color-adjust-none rounded-full ${isCurrent ? "bg-amber-400" : "bg-transparent"}`} />
             </span>
           );
         })}

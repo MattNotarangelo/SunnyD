@@ -99,6 +99,7 @@ describe('App when data fails to load', () => {
     render(<App />);
 
     expect(await screen.findByText(/map can’t be shown/)).toBeTruthy();
+    expect(screen.queryByText(/Tap anywhere on the map/)).toBeNull();
     expect(screen.getByRole('combobox')).toBeTruthy();
   });
 
@@ -122,13 +123,17 @@ describe('App when data fails to load', () => {
   it('lets a failed About page be dismissed from the keyboard', async () => {
     render(<App />);
     await screen.findByTestId('map');
-    fireEvent.click(screen.getByRole('button', { name: /about|model|how/i }));
+    const opener = screen.getByRole('button', { name: 'About SunnyD' });
+    opener.focus();
+    fireEvent.click(opener);
 
     fireEvent.click(await screen.findByText(/Couldn’t open this page/));
     const close = await screen.findByRole('button', { name: 'Close' });
     expect(document.activeElement).toBe(close);
-    fireEvent.keyDown(close, { key: 'Escape' });
+    close.blur();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
 
     expect(screen.queryByText(/Couldn’t open this page/)).toBeNull();
+    expect(document.activeElement).toBe(opener);
   });
 });

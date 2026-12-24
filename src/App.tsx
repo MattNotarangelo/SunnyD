@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { AboutFailure } from "./components/AboutFailure";
 import { ControlPanel } from "./components/ControlPanel";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LoadFailure } from "./components/LoadFailure";
@@ -157,7 +158,7 @@ export default function App() {
     <div className="h-full flex relative">
       <LoadingProgress />
       {/* Top controls: settings (small screens) + search; the map's geolocate sits to the right */}
-      <div className="fixed top-3 left-3 right-[4.25rem] z-20 flex gap-2 md:left-[21.5rem] md:right-auto md:w-72">
+      <div className="fixed top-3 left-3 right-[4.25rem] z-30 flex gap-2 md:left-[21.5rem] md:right-auto md:w-72">
         <button
           onClick={() => setPanelOpen(true)}
           aria-label="Settings"
@@ -197,7 +198,10 @@ export default function App() {
       {/* Below the month row on small screens, below search on larger ones */}
       <div
         role="status"
-        className="fixed top-[7.5rem] left-3 right-3 z-10 flex flex-col gap-2 md:top-16 md:left-[21.5rem] md:right-auto md:w-72"
+        className={`fixed top-[7.5rem] left-3 right-3 flex flex-col gap-2 md:top-16 md:left-[21.5rem] md:right-auto md:w-72 ${
+          // Over a fully expanded estimate, but only while it can be dismissed: it may cover the sheet's Close
+          locateError ? "z-25" : "z-10"
+        }`}
       >
         {month !== state.month &&
           (loadError ? (
@@ -247,13 +251,13 @@ export default function App() {
           selected={click}
           bottomInset={sheetHeight}
         />
+        {!click && !seenPoint && (
+          <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-2.5 text-center shadow-lg md:absolute md:bottom-8 md:left-80 md:right-0">
+            <p className="text-sm font-semibold text-amber-400 md:hidden">SunnyD: how long in the sun for your daily vitamin D?</p>
+            <p className="text-sm text-ink">Tap anywhere on the map, or search a place, to see your number.</p>
+          </div>
+        )}
       </ErrorBoundary>
-      {!click && !seenPoint && (
-        <div className="pointer-events-none fixed inset-x-4 bottom-20 z-10 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-xl border border-line bg-surface/95 px-4 py-2.5 text-center shadow-lg md:absolute md:bottom-8 md:left-80 md:right-0">
-          <p className="text-sm font-semibold text-amber-400 md:hidden">SunnyD: how long in the sun for your daily vitamin D?</p>
-          <p className="text-sm text-ink">Tap anywhere on the map, or search a place, to see your number.</p>
-        </div>
-      )}
       {click && (
         <ErrorBoundary
           resetKey={`${click.lat}:${click.lon}`}
@@ -301,28 +305,7 @@ export default function App() {
 
       {aboutOpen && (
         <ErrorBoundary
-          fallback={
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="About SunnyD"
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setAboutOpen(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setAboutOpen(false);
-              }}
-            >
-              <div className="rounded-xl border border-line bg-surface p-6">
-                <LoadFailure
-                  title="Couldn’t open this page"
-                  message="Check your connection, then reload."
-                  onClose={() => setAboutOpen(false)}
-                />
-              </div>
-            </div>
-          }
+          fallback={<AboutFailure onClose={() => setAboutOpen(false)} />}
         >
           <Suspense fallback={null}>
             <AboutModal onClose={() => setAboutOpen(false)} modelVersion={methodology.model_version} />

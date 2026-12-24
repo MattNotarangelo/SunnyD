@@ -73,6 +73,21 @@ describe('grid loading', () => {
     await failed;
   });
 
+  it('does not count time asleep as a stall', async () => {
+    const aborted = vi.fn();
+    vi.stubGlobal('fetch', (_url: string, { signal }: { signal: AbortSignal }) => {
+      signal.addEventListener('abort', aborted);
+      return new Promise(() => {});
+    });
+    const { loadMonth } = await load();
+
+    void loadMonth(1);
+    vi.setSystemTime(Date.now() + 60 * 60 * 1000);
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(aborted).not.toHaveBeenCalled();
+  });
+
   it('lets a slow download finish while data keeps arriving', async () => {
     const bytes = new Uint8Array(grid());
     vi.stubGlobal('fetch', async (_url: string, { signal }: { signal: AbortSignal }) => new Response(new ReadableStream({

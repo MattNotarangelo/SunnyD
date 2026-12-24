@@ -1,16 +1,30 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { Tooltip } from './Tooltip.tsx';
-import { getEstimate } from '../api/estimate.ts';
+import { getEstimate, getMonthlyProfile } from '../api/estimate.ts';
 import type { EstimateResponse, ModelParams } from '../types.ts';
 
 vi.mock('../api/estimate.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/estimate.ts')>()),
   getEstimate: vi.fn(),
-  getMonthlyProfile: () => new Promise(() => {}),
+  getMonthlyProfile: vi.fn(() => new Promise(() => {})),
 }));
 
-afterEach(cleanup);
+const grids = vi.hoisted(() => ({ allReady: false, listeners: new Set<() => void>() }));
+vi.mock('../model/gridData.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../model/gridData.ts')>()),
+  allMonthsReady: () => grids.allReady,
+  subscribeToGrids: (cb: () => void) => {
+    grids.listeners.add(cb);
+    return () => grids.listeners.delete(cb);
+  },
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  grids.allReady = false;
+});
 
 function answerFor(minutes: number) {
   // With a unit dose, multiplier and cover, K_minutes is the answer
@@ -43,5 +57,38 @@ describe('Tooltip answer', () => {
     [90, '≈ 1 h 30 min'],
   ])('shows %s minutes as "%s"', (minutes, text) => {
     expect(answerFor(minutes)).toBe(text);
+  });
+});
+
+describe('Tooltip recovery', () => {
+  it.each([
+    ['the connection returns', () => window.dispatchEvent(new Event('online'))],
+    ['the missing grids arrive', () => {
+      grids.allReady = true;
+      grids.listeners.forEach((cb) => cb());
+    }],
+  ])('loads the year view when %s', async (_name, recover) => {
+    vi.mocked(getMonthlyProfile)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({
+        monthly: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, minutes: 10 })),
+        supplement: { months: [], label: null },
+      });
+    answerFor(10);
+    await screen.findByText(/Couldn’t load the month-by-month view/);
+
+    act(recover);
+
+    expect(await screen.findByRole('button', { name: 'July: 10 min' })).toBeTruthy();
+    expect(screen.queryByText(/Couldn’t load the month-by-month view/)).toBeNull();
+  });
+
+  it('says when the link could not be copied', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new DOMException('', 'NotAllowedError')) } });
+    answerFor(10);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+
+    expect(await screen.findByText('Couldn’t copy')).toBeTruthy();
   });
 });

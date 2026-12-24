@@ -75,16 +75,17 @@ body,
   outline-offset: -2px;
 }
 
-/* High-contrast themes drop background colours, which are the only mark of a selected option */
+/* High-contrast themes drop background colours, which are the only mark of a selected option.
+   Not the month chart: a filled column there would read as a full-height bar. */
 @media (forced-colors: active) {
-  [aria-pressed="true"],
+  [aria-pressed="true"]:not([data-current]),
   input:checked + span {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
   }
   /* Labels inside carry their own colour class */
-  [aria-pressed="true"] *,
+  [aria-pressed="true"]:not([data-current]) *,
   input:checked + span * {
     color: HighlightText;
   }

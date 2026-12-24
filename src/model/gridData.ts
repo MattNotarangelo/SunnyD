@@ -111,20 +111,23 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-const STALL_MS = 15_000;
-const STALL_CHECK_MS = 1000;
-let lastDataAt = 0;
+const STALL_SECONDS = 15;
+let chunksReceived = 0;
 
 /**
- * Download a grid, giving up only when no grid has received data for STALL_MS.
+ * Download a grid, giving up only when no grid has received data for STALL_SECONDS.
  * Shared across grids because the browser queues them: a slow link is not a stall.
+ * Counts ticks, not clock time, so time spent asleep or in the background is not a stall either.
  */
 async function download(url: string, name: string): Promise<ArrayBuffer> {
   const controller = new AbortController();
-  const startedAt = Date.now();
+  let seen = chunksReceived;
+  let quietSeconds = 0;
   const watchdog = setInterval(() => {
-    if (Date.now() - Math.max(startedAt, lastDataAt) >= STALL_MS) controller.abort();
-  }, STALL_CHECK_MS);
+    quietSeconds = chunksReceived === seen ? quietSeconds + 1 : 0;
+    seen = chunksReceived;
+    if (quietSeconds >= STALL_SECONDS) controller.abort();
+  }, 1000);
   try {
     const resp = await fetch(url, { signal: controller.signal });
     if (!resp.ok) throw new Error(`Grid fetch failed: ${name} (${resp.status})`);
@@ -134,7 +137,7 @@ async function download(url: string, name: string): Promise<ArrayBuffer> {
     while (reader) {
       const { done, value } = await reader.read();
       if (done) break;
-      lastDataAt = Date.now();
+      chunksReceived++;
       chunks.push(value);
       size += value.byteLength;
     }

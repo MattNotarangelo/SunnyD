@@ -5,6 +5,7 @@ import type { ModelParams } from "../types";
 import { computeMinutes, type VitDResult } from "../model/vitd";
 import { weatherExposure } from "../model/weather";
 import { MONTH_NAMES } from "../model/months";
+import { allMonthsReady, subscribeToGrids } from "../model/gridData";
 import { isAchievable } from "../model/thresholds";
 import { skinTypeInfo } from "../model/skinTypes";
 import { reverseGeocode } from "../api/geocode";
@@ -222,9 +223,16 @@ export function Tooltip({
   const profileFailed = !hasProfile && profileErrorKey === requestKey;
   useEffect(() => {
     if (!profileFailed) return;
-    const onOnline = () => setProfileAttempt((n) => n + 1);
-    window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
+    const retry = () => setProfileAttempt((n) => n + 1);
+    window.addEventListener("online", retry);
+    // The map's own loading may fetch what was missing
+    const unsubscribe = subscribeToGrids(() => {
+      if (allMonthsReady()) retry();
+    });
+    return () => {
+      window.removeEventListener("online", retry);
+      unsubscribe();
+    };
   }, [profileFailed]);
   const sunny = hasProfile ? describeSunnyMonths(profile.monthly) : null;
   const skin = skinTypeInfo(skinType);

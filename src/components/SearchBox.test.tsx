@@ -40,6 +40,7 @@ describe('SearchBox', () => {
     await wait(300);
 
     type('Paris, Texas');
+    expect(screen.getByRole('option').getAttribute('aria-selected')).toBe('false');
     enter();
     expect(onSelect).not.toHaveBeenCalled();
 

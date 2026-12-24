@@ -1,0 +1,107 @@
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { act, cleanup, render } from '@testing-library/react';
+import { MapView } from './MapView.tsx';
+import type { ModelParams } from '../types.ts';
+
+type Handler = (arg?: unknown) => void;
+
+const fake = vi.hoisted(() => {
+  class Emitter {
+    handlers: Record<string, ((arg?: unknown) => void)[]> = {};
+    on(type: string, fn: (arg?: unknown) => void) { (this.handlers[type] ??= []).push(fn); }
+    fire(type: string, arg?: unknown) { this.handlers[type]?.forEach((fn) => fn(arg)); }
+  }
+  const state = { map: null as unknown as FakeMap, geolocate: null as unknown as Emitter, marker: null as [number, number] | null };
+  class FakeMap extends Emitter {
+    canvas = document.createElement('canvas');
+    touchZoomRotate = { disableRotation() {} };
+    keyboard = { disableRotation() {} };
+    sources = new Map<string, { tiles: string[] }>();
+    jumpTo = vi.fn();
+    flyTo = vi.fn();
+    constructor() { super(); state.map = this; }
+    addControl() {}
+    getCanvas() { return this.canvas; }
+    getSource(id: string) { return this.sources.get(id); }
+    addSource(id: string, source: { tiles: string[] }) { this.sources.set(id, source); }
+    removeSource(id: string) { this.sources.delete(id); }
+    addLayer() {}
+    removeLayer() {}
+    // Basemap tiles still downloading
+    isStyleLoaded() { return false; }
+    remove() {}
+  }
+  class Marker {
+    setLngLat(at: [number, number]) { state.marker = at; return this; }
+    addTo() { return this; }
+    remove() { state.marker = null; }
+  }
+  class GeolocateControl extends Emitter {
+    constructor() { super(); state.geolocate = this; }
+  }
+  return { state, FakeMap, Marker, GeolocateControl };
+});
+
+vi.mock('maplibre-gl', () => ({
+  addProtocol: () => {},
+  default: {
+    Map: fake.FakeMap,
+    Marker: fake.Marker,
+    GeolocateControl: fake.GeolocateControl,
+    NavigationControl: class {},
+    setMaxParallelImageRequests: () => {},
+  },
+}));
+
+const params = {} as ModelParams;
+const { state } = fake;
+const fire = (type: string) => act(() => state.map.fire(type));
+const tiles = () => state.map.sources.get('sunnyd-source')?.tiles[0];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  state.marker = null;
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('MapView', () => {
+  const props = { modelParams: params, onMapClick: () => {}, onLocateError: () => {} };
+
+  it('draws and updates the sun layer without waiting for basemap tiles', () => {
+    const { rerender } = render(<MapView {...props} month={1} />);
+    fire('style.load');
+    expect(tiles()).toContain('month=1');
+
+    rerender(<MapView {...props} month={7} />);
+    act(() => { vi.advanceTimersByTime(80); });
+
+    expect(tiles()).toContain('month=7');
+  });
+
+  it('shows a place chosen while the WebGL context was lost', () => {
+    const oslo = { lat: 59.9, lon: 10.7 };
+    const paris = { lat: 48.85, lon: 2.35 };
+    const { rerender } = render(<MapView {...props} month={1} selected={oslo} />);
+    fire('style.load');
+    expect(state.marker).toEqual([10.7, 59.9]);
+
+    fire('webglcontextlost');
+    rerender(<MapView {...props} month={1} selected={paris} focus={{ ...paris, zoom: 5 }} />);
+    fire('style.load');
+
+    expect(state.marker).toEqual([2.35, 48.85]);
+    expect(state.map.jumpTo).toHaveBeenCalledWith({ center: [2.35, 48.85], zoom: 5 });
+  });
+
+  it.each([[1, /blocked/], [2, /Couldn’t find/], [3, /Couldn’t find/]])('explains location error %i', (code, message) => {
+    const onLocateError = vi.fn<Handler>();
+    render(<MapView {...props} month={1} onLocateError={onLocateError} />);
+
+    act(() => state.geolocate.fire('error', { code }));
+
+    expect(onLocateError).toHaveBeenCalledWith(expect.stringMatching(message));
+  });
+});

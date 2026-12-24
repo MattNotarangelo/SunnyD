@@ -219,7 +219,7 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     geolocate.on("error", (err: GeolocationPositionError) => {
       onLocateErrorRef.current(
         err.code === 1
-          ? "Location access is blocked. Search for a place instead, or allow location in your browser settings."
+          ? "Location access is blocked. Search for a place instead, or allow location in your browser settings and reload."
           : "Couldn\u2019t find your location. Try again, or search for a place.",
       );
     });
