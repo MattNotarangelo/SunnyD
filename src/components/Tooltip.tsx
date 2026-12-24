@@ -316,7 +316,7 @@ export function Tooltip({
       </div>
 
       <div
-        className="-mx-4 mt-3 border-y border-white/20 px-4 py-3 transition-colors"
+        className="-mx-4 mt-3 border-y border-white/20 px-4 py-3 transition-[background-color]"
         style={{ backgroundColor: `rgb(${answerRgb.slice(0, 3).join(",")})`, color: textColorOn(answerRgb) }}
         aria-live="polite"
       >

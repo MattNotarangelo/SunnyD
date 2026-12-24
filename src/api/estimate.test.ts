@@ -1,5 +1,18 @@
-import { describe, it, expect } from 'vitest';
-import { deriveSupplement, describeSunnyMonths, type MonthMinutes } from './estimate.ts';
+import { describe, it, expect, vi } from 'vitest';
+import { deriveSupplement, describeSunnyMonths, getEstimate, type MonthMinutes } from './estimate.ts';
+
+vi.mock('../model/gridData.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../model/gridData.ts')>()),
+  samplePoint: (layer: string) => (layer === 'temp' ? 3.14 : 1000),
+}));
+
+describe('getEstimate', () => {
+  it('returns the exact temperature, so the card agrees with the map and chart', () => {
+    const r = getEstimate({ lat: 36.5, lon: -84, month: 1, skinType: 1, coverage: 0.25 });
+
+    expect(r.intermediate.temperature).toBe(3.14);
+  });
+});
 
 function profile(minutesByMonth: Array<number | null>): MonthMinutes[] {
   return minutesByMonth.map((minutes, i) => ({ month: i + 1, minutes }));

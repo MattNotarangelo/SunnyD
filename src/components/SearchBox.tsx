@@ -166,7 +166,7 @@ export function SearchBox({ onSelect }: Props) {
               onMouseEnter={() => setHighlighted(i)}
               className={`cursor-pointer break-words px-3 py-2 text-sm pointer-coarse:py-3 md:text-xs ${
                 // Dimmed and unselected while they belong to the previous query, as Enter ignores them
-                status === "loading" ? "text-ink-muted opacity-50" : i === highlighted ? "bg-control text-ink" : "text-ink-muted"
+                status === "loading" ? "text-ink-muted opacity-50" : i === highlighted ? "bg-amber-500 font-medium text-surface" : "text-ink-muted"
               }`}
             >
               {r.label}
