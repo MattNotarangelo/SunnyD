@@ -89,13 +89,13 @@ describe('MapView', () => {
     expect(tiles()).toContain('month=7');
   });
 
-  it('keeps place names above the sun layer when the month changes', () => {
+  it('keeps country outlines above the sun layer when the month changes', () => {
     const { rerender } = render(<MapView {...props} month={1} />);
     fire('style.load');
     rerender(<MapView {...props} month={7} />);
     act(() => { vi.advanceTimersByTime(80); });
 
-    expect(state.map.layers).toEqual(['osm', 'sunnyd-layer', 'place-labels']);
+    expect(state.map.layers).toEqual(['osm', 'sunnyd-layer', 'country-outlines', 'coastlines']);
   });
 
   it('shows the basemap alone until a month has loaded', () => {

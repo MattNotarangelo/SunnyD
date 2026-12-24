@@ -6,7 +6,7 @@ import { registerProtocol, setModelParams } from "../model/tileProtocol";
 
 const SOURCE_ID = "sunnyd-source";
 const LAYER_ID = "sunnyd-layer";
-const LABELS_ID = "place-labels";
+const OUTLINES_ID = "country-outlines";
 
 /** After the map settles, how long the sun layer gets before it is requested again. */
 const REDRAW_MS = 1500;
@@ -113,7 +113,7 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
         "raster-opacity": 0.8,
         "raster-fade-duration": 0,
       },
-    }, LABELS_ID);
+    }, OUTLINES_ID);
   }, []);
 
   // Fly to a requested target (e.g. a search result or URL-shared point)
@@ -205,7 +205,6 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
       container: containerRef.current,
       style: {
         version: 8,
-        glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
         sources: {
           osm: {
             type: "raster",
@@ -213,7 +212,7 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
             tileSize: 256,
             attribution: '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap</a>',
           },
-          places: {
+          outlines: {
             type: "vector",
             url: "https://tiles.openfreemap.org/planet",
             attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">&copy; OpenMapTiles</a>',
@@ -221,22 +220,24 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
         },
         layers: [
           { id: "osm", type: "raster", source: "osm" },
-          // The sun layer goes between these two
+          // The sun layer goes between the basemap and these outlines
           {
-            id: LABELS_ID,
-            type: "symbol",
-            source: "places",
-            "source-layer": "place",
-            filter: ["in", ["get", "class"], ["literal", ["country", "city"]]],
-            layout: {
-              "text-field": ["coalesce", ["get", "name:en"], ["get", "name"]],
-              "text-font": ["case", ["==", ["get", "class"], "country"], ["literal", ["Noto Sans Bold"]], ["literal", ["Noto Sans Regular"]]],
-              "text-size": 13,
-              "text-max-width": 7,
-              // Where names collide, countries win, then the most prominent
-              "symbol-sort-key": ["+", ["coalesce", ["get", "rank"], 50], ["case", ["==", ["get", "class"], "country"], 0, 100]],
-            },
-            paint: { "text-color": "#111827", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
+            id: OUTLINES_ID,
+            type: "line",
+            source: "outlines",
+            "source-layer": "boundary",
+            filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]],
+            layout: { "line-join": "round" },
+            paint: { "line-color": "#000000", "line-width": 1.25 },
+          },
+          {
+            id: "coastlines",
+            type: "line",
+            source: "outlines",
+            "source-layer": "water",
+            filter: ["==", ["get", "class"], "ocean"],
+            layout: { "line-join": "round" },
+            paint: { "line-color": "#000000", "line-width": 1.25 },
           },
         ],
       },
