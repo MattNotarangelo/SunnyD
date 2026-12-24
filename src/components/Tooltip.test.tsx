@@ -41,6 +41,7 @@ function answerFor(minutes: number) {
       modelParams={{ skinType: 2, fCover: 1, weatherAdjusted: false } as ModelParams}
       coveragePreset={null}
       skinTypeChosen
+      onSkinType={() => {}}
       shareUrl={() => "https://example.test/"}
       onClose={() => {}}
     />,
