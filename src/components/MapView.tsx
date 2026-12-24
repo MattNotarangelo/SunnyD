@@ -6,6 +6,11 @@ import { registerProtocol, setModelParams } from "../model/tileProtocol";
 const SOURCE_ID = "sunnyd-source";
 const LAYER_ID = "sunnyd-layer";
 
+/** After the map settles, how long the sun layer gets before it is requested again. */
+const REDRAW_MS = 1500;
+/** How long the browser gets to restore a lost WebGL context while the page is visible. */
+const CONTEXT_RESTORE_SECONDS = 8;
+
 let protocolRegistered = false;
 
 interface ClickInfo {
@@ -45,6 +50,7 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
   const focusRef = useRef<FocusTarget | null>(focus ?? null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [contextGone, setContextGone] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
 
   useEffect(() => {
@@ -171,7 +177,8 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     if (!protocolRegistered) {
       registerProtocol();
       // Sun tiles share MapLibre's image queue (16 by default) with the basemap, so
-      // stalled basemap requests would block them. 64 leaves room for a screenful of each.
+      // stalled basemap requests would block them. 64 leaves room for a screenful of each
+      // while the map is still; "moveend" below covers the lower limit while it moves.
       maplibregl.setMaxParallelImageRequests(64);
       protocolRegistered = true;
     }
@@ -238,9 +245,28 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
       if (f) map.jumpTo({ center: [f.lon, f.lat], zoom: f.zoom });
       focusRef.current = null;
     });
+    // While moving, MapLibre allows only 8 image requests, and nothing restarts its queue
+    // afterwards. Stalled basemap tiles can hold all 8, so ask for the sun tiles again.
+    let redrawTimer: ReturnType<typeof setTimeout> | undefined;
+    map.on("movestart", () => clearTimeout(redrawTimer));
+    map.on("moveend", () => {
+      clearTimeout(redrawTimer);
+      redrawTimer = setTimeout(() => {
+        if (mapRef.current && map.getSource(SOURCE_ID) && !map.isSourceLoaded(SOURCE_ID)) updateTileSource();
+      }, REDRAW_MS);
+    });
+
+    let restoreTimer: ReturnType<typeof setInterval> | undefined;
+    map.on("style.load", () => clearInterval(restoreTimer));
     map.on("webglcontextlost", () => {
       mapRef.current = null;
       setMapReady(false);
+      let waited = 0;
+      clearInterval(restoreTimer);
+      restoreTimer = setInterval(() => {
+        // Browsers may hold off restoring until the page is visible again
+        if (!document.hidden && ++waited >= CONTEXT_RESTORE_SECONDS) setContextGone(true);
+      }, 1000);
     });
 
     // Keyboard: arrows pan (MapLibre), Enter/Space checks the point under the crosshair
@@ -266,6 +292,8 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
     });
 
     return () => {
+      clearTimeout(redrawTimer);
+      clearInterval(restoreTimer);
       canvas.removeEventListener("keydown", onKeyDown);
       canvas.removeEventListener("focus", onFocus);
       canvas.removeEventListener("blur", onBlur);
@@ -275,6 +303,9 @@ export function MapView({ month, modelParams, onMapClick, onLocateError, focus, 
       map.remove();
     };
   }, [updateTileSource]);
+
+  // Hands over to the error boundary's "map can't be shown"
+  if (contextGone) throw new Error("WebGL context was not restored");
 
   return (
     <div className="relative flex-1 h-full">

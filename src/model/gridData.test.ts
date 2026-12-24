@@ -73,6 +73,33 @@ describe('grid loading', () => {
     await failed;
   });
 
+  it('retries a grid that hangs part-way while others keep arriving', async () => {
+    const attempts: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, { signal }: { signal: AbortSignal }) => {
+      attempts.push(url);
+      let timer: ReturnType<typeof setInterval>;
+      return new Response(new ReadableStream({
+        start(controller) {
+          signal.addEventListener('abort', () => {
+            clearInterval(timer);
+            controller.error(signal.reason);
+          });
+          controller.enqueue(new Uint8Array(1));
+          if (!url.includes('uv_1')) timer = setInterval(() => controller.enqueue(new Uint8Array(1)), 5000);
+        },
+      }));
+    });
+    const { loadMonth } = await load();
+
+    void loadMonth(1).catch(() => {});
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(attempts.filter((u) => u.includes('uv_1'))).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    expect(attempts.filter((u) => u.includes('uv_1'))).toHaveLength(2);
+    expect(attempts.filter((u) => u.includes('temp_1'))).toHaveLength(1);
+  });
+
   it('does not count time asleep as a stall', async () => {
     const aborted = vi.fn();
     vi.stubGlobal('fetch', (_url: string, { signal }: { signal: AbortSignal }) => {

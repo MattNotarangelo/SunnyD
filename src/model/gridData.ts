@@ -112,21 +112,27 @@ function delay(ms: number): Promise<void> {
 }
 
 const STALL_SECONDS = 15;
+const OWN_STALL_SECONDS = 60;
 let chunksReceived = 0;
 
 /**
  * Download a grid, giving up only when no grid has received data for STALL_SECONDS.
  * Shared across grids because the browser queues them: a slow link is not a stall.
+ * A grid that has begun arriving also gives up on its own silence, after longer: on a slow
+ * link its turn to receive data can be many seconds apart.
  * Counts ticks, not clock time, so time spent asleep or in the background is not a stall either.
  */
 async function download(url: string, name: string): Promise<ArrayBuffer> {
   const controller = new AbortController();
   let seen = chunksReceived;
   let quietSeconds = 0;
+  let started = false;
+  let ownQuietSeconds = 0;
   const watchdog = setInterval(() => {
     quietSeconds = chunksReceived === seen ? quietSeconds + 1 : 0;
     seen = chunksReceived;
-    if (quietSeconds >= STALL_SECONDS) controller.abort();
+    if (started) ownQuietSeconds++;
+    if (quietSeconds >= STALL_SECONDS || ownQuietSeconds >= OWN_STALL_SECONDS) controller.abort();
   }, 1000);
   try {
     const resp = await fetch(url, { signal: controller.signal });
@@ -138,6 +144,8 @@ async function download(url: string, name: string): Promise<ArrayBuffer> {
       const { done, value } = await reader.read();
       if (done) break;
       chunksReceived++;
+      started = true;
+      ownQuietSeconds = 0;
       chunks.push(value);
       size += value.byteLength;
     }

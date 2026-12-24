@@ -62,6 +62,7 @@ body,
   width: 28px;
   height: 28px;
   margin: -14px 0 0 -14px;
+  forced-color-adjust: none;
   pointer-events: none;
   background:
     linear-gradient(#fff, #fff) center / 2px 100% no-repeat,

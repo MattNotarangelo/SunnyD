@@ -144,15 +144,27 @@ export default function App() {
   if (month === null) {
     if (!loadError) return <LoadingScreen />;
     return (
-      <div className="h-full flex items-center justify-center bg-surface p-6">
+      <div className="h-full flex flex-col items-center justify-center gap-6 bg-surface p-6">
         <LoadFailure
-          title="Couldn’t load the sun data"
-          message="SunnyD needs to download this month’s climate data. Check your connection and try again."
+          title={`Couldn’t load the sun data for ${MONTH_NAMES[state.month - 1]}`}
+          message="Check your connection and try again, or choose another month."
           onRetry={retry}
         />
+        {/* The month is remembered between visits, so one bad file must not lock the visitor out */}
+        <MonthStepper month={state.month} onChange={state.setMonth} />
       </div>
     );
   }
+
+  const monthNotice =
+    month === state.month ? null : loadError ? (
+      <MapNotice
+        message={`Couldn\u2019t load ${MONTH_NAMES[state.month - 1]}. Still showing ${MONTH_NAMES[month - 1]}.`}
+        action={{ label: "Try again", onClick: retry }}
+      />
+    ) : (
+      <MapNotice message={`Loading ${MONTH_NAMES[state.month - 1]}\u2026 Still showing ${MONTH_NAMES[month - 1]}.`} />
+    );
 
   return (
     <div className="h-full flex relative">
@@ -195,7 +207,8 @@ export default function App() {
         <CompactLegend colorblindMode={state.colorblindMode} />
       </div>
 
-      {/* Below the month row on small screens, below search on larger ones */}
+      {/* Below the month row on small screens, below search on larger ones. An open estimate can
+          cover this, so it carries the month notice itself. */}
       <div
         role="status"
         className={`fixed top-[7.5rem] left-3 right-3 flex flex-col gap-2 md:top-16 md:left-[21.5rem] md:right-auto md:w-72 ${
@@ -203,15 +216,7 @@ export default function App() {
           locateError ? "z-25" : "z-10"
         }`}
       >
-        {month !== state.month &&
-          (loadError ? (
-            <MapNotice
-              message={`Couldn\u2019t load ${MONTH_NAMES[state.month - 1]}. Still showing ${MONTH_NAMES[month - 1]}.`}
-              action={{ label: "Try again", onClick: retry }}
-            />
-          ) : (
-            <MapNotice message={`Loading ${MONTH_NAMES[state.month - 1]}\u2026 Still showing ${MONTH_NAMES[month - 1]}.`} />
-          ))}
+        {!click && monthNotice}
         {locateError && (
           <MapNotice message={locateError} action={{ label: "Dismiss", onClick: () => setLocateError(null) }} />
         )}
@@ -260,9 +265,10 @@ export default function App() {
       </ErrorBoundary>
       {click && (
         <ErrorBoundary
-          resetKey={`${click.lat}:${click.lon}`}
+          resetKey={JSON.stringify([click.lat, click.lon, month, modelParams])}
           fallback={
-            <div className="fixed inset-x-0 bottom-0 z-20 flex justify-center rounded-t-2xl border-t border-line bg-surface p-4 md:absolute md:inset-x-auto md:bottom-4 md:left-[21rem] md:w-80 md:rounded-lg md:border">
+            <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 rounded-t-2xl border-t border-line bg-surface p-4 md:absolute md:inset-x-auto md:bottom-4 md:left-[21rem] md:w-80 md:rounded-lg md:border">
+              {monthNotice}
               <LoadFailure
                 title="Couldn’t open this estimate"
                 message="Check your connection, then reload. Your place and settings are kept."
@@ -277,6 +283,7 @@ export default function App() {
               lon={click.lon}
               label={click.label}
               month={month}
+              monthNotice={monthNotice}
               modelParams={modelParams}
               coveragePreset={state.coveragePreset}
               skinTypeChosen={state.skinTypeChosen}

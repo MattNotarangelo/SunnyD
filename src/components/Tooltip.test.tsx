@@ -83,6 +83,23 @@ describe('Tooltip recovery', () => {
     expect(screen.queryByText(/Couldn’t load the month-by-month view/)).toBeNull();
   });
 
+  it.each([
+    ['AbortError', 'Share', 0],
+    ['InvalidStateError', 'Share', 0],
+    ['NotAllowedError', 'Link copied', 1],
+  ])('after a share sheet %s, shows "%s"', async (name, text, copies) => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    vi.stubGlobal('navigator', { clipboard: { writeText }, share: () => Promise.reject(new DOMException('', name)) });
+    answerFor(10);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    await act(async () => {});
+
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(writeText).toHaveBeenCalledTimes(copies);
+  });
+
   it('says when the link could not be copied', async () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new DOMException('', 'NotAllowedError')) } });
     answerFor(10);

@@ -40,7 +40,7 @@ export function LoadingProgress() {
       <div className="h-1 bg-control/60">
         {/* Fill */}
         <div
-          className="h-full bg-amber-400 transition-all duration-300 ease-out"
+          className="h-full forced-color-adjust-none bg-amber-400 transition-all duration-300 ease-out"
           style={{ width: `${pct}%` }}
         />
       </div>

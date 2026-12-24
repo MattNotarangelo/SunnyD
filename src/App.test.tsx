@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import App from './App.tsx';
 
 const grids = vi.hoisted(() => ({ ready: new Set<number>(), loadMonth: vi.fn(), listeners: new Set<() => void>() }));
@@ -24,9 +25,9 @@ vi.mock('./components/MapView', () => ({
 
 const tooltip = vi.hoisted(() => ({ brokenLat: null as number | null }));
 vi.mock('./components/Tooltip', () => ({
-  Tooltip: ({ lat, shareUrl }: { lat: number; shareUrl: () => string }) => {
-    if (lat === tooltip.brokenLat) throw new Error('bad point');
-    return <div data-testid="estimate" data-share={shareUrl()}>{lat}</div>;
+  Tooltip: ({ lat, month, shareUrl, monthNotice }: { lat: number; month: number; shareUrl: () => string; monthNotice: ReactNode }) => {
+    if (lat === tooltip.brokenLat && month === 1) throw new Error('bad point');
+    return <div data-testid="estimate" data-share={shareUrl()}>{lat}{monthNotice}</div>;
   },
 }));
 vi.mock('./components/AboutModal', () => ({
@@ -72,7 +73,7 @@ describe('App when data fails to load', () => {
     const estimate = await screen.findByTestId('estimate');
     grids.loadMonth.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
-    await screen.findByText(/Couldn’t load February/);
+    expect(estimate.contains(await screen.findByText(/Couldn’t load February/))).toBe(true);
     expect(new URL(estimate.dataset.share!).searchParams.get('month')).toBe('1');
 
     act(() => {
@@ -82,6 +83,27 @@ describe('App when data fails to load', () => {
 
     expect(screen.getByTestId('map').textContent).toBe('2');
     expect(screen.queryByText(/Couldn’t load February/)).toBeNull();
+  });
+
+  it('offers other months when the remembered one cannot load', async () => {
+    grids.loadMonth.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<App />);
+    await screen.findByText(/sun data for January/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+
+    expect((await screen.findByTestId('map')).textContent).toBe('2');
+  });
+
+  it('brings back a failed estimate when the month changes', async () => {
+    window.history.replaceState(null, '', '/?month=1&lat=10&lon=10');
+    tooltip.brokenLat = 10;
+    render(<App />);
+    await screen.findByText(/Couldn’t open this estimate/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+
+    expect(await screen.findByTestId('estimate')).toBeTruthy();
   });
 
   it('recovers when the connection returns', async () => {

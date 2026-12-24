@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { MapView } from './MapView.tsx';
 import type { ModelParams } from '../types.ts';
 
@@ -29,6 +30,8 @@ const fake = vi.hoisted(() => {
     removeLayer() {}
     // Basemap tiles still downloading
     isStyleLoaded() { return false; }
+    sunLoaded = true;
+    isSourceLoaded() { return this.sunLoaded; }
     remove() {}
   }
   class Marker {
@@ -94,6 +97,36 @@ describe('MapView', () => {
 
     expect(state.marker).toEqual([2.35, 48.85]);
     expect(state.map.jumpTo).toHaveBeenCalledWith({ center: [2.35, 48.85], zoom: 5 });
+  });
+
+  it.each([[true, false], [false, true]])('after a move, with the sun layer loaded = %s, redraws = %s', (loaded, redraws) => {
+    render(<MapView {...props} month={1} />);
+    fire('style.load');
+    act(() => { vi.advanceTimersByTime(80); });
+    const before = tiles();
+    state.map.sunLoaded = loaded;
+
+    fire('moveend');
+    act(() => { vi.advanceTimersByTime(1500); });
+
+    expect(tiles() !== before).toBe(redraws);
+  });
+
+  it('gives up on a lost WebGL context only if it is not restored', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<ErrorBoundary fallback="No map"><MapView {...props} month={1} /></ErrorBoundary>);
+    fire('style.load');
+
+    fire('webglcontextlost');
+    act(() => { vi.advanceTimersByTime(3000); });
+    fire('style.load');
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(screen.queryByText('No map')).toBeNull();
+
+    fire('webglcontextlost');
+    act(() => { vi.advanceTimersByTime(8000); });
+    expect(screen.getByText('No map')).toBeTruthy();
+    vi.restoreAllMocks();
   });
 
   it.each([[1, /blocked/], [2, /Couldn’t find/], [3, /Couldn’t find/]])('explains location error %i', (code, message) => {

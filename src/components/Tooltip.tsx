@@ -1,5 +1,5 @@
 import "@fontsource-variable/bricolage-grotesque/wght.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { describeSunnyMonths, getEstimate, getMonthlyProfile, type MonthlyProfileResponse } from "../api/estimate";
 import type { ModelParams } from "../types";
 import { computeMinutes, type VitDResult } from "../model/vitd";
@@ -17,6 +17,8 @@ interface Props {
   /** Place name from search; absent for map clicks and shared links. */
   label?: string | null;
   month: number;
+  /** Shown when `month` is not the one the visitor chose, because that is loading or failed. */
+  monthNotice?: ReactNode;
   modelParams: ModelParams;
   coveragePreset: string | null;
   /** False while the skin type is still the default or a shared link's. */
@@ -104,6 +106,7 @@ export function Tooltip({
   lon,
   label,
   month,
+  monthNotice,
   modelParams,
   coveragePreset,
   skinTypeChosen,
@@ -138,16 +141,20 @@ export function Tooltip({
   }, [shared]);
   const share = async () => {
     const url = shareUrl();
-    try {
-      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+    if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+      try {
         await navigator.share({ title: placeName ? `SunnyD: ${placeName}` : "SunnyD", url });
         return;
+      } catch (err) {
+        // Closed by the visitor, or already open after a double tap. Anything else: copy instead.
+        if (err instanceof DOMException && (err.name === "AbortError" || err.name === "InvalidStateError")) return;
       }
+    }
+    try {
       await navigator.clipboard.writeText(url);
       setShared("copied");
-    } catch (err) {
-      // AbortError is the visitor closing the share sheet
-      if (!(err instanceof DOMException && err.name === "AbortError")) setShared("failed");
+    } catch {
+      setShared("failed");
     }
   };
 
@@ -276,6 +283,11 @@ export function Tooltip({
         >
           &times;
         </button>
+      </div>
+
+      {/* Sticky, so it stays in view when a short screen scrolls the card */}
+      <div role="status" className={monthNotice ? "sticky top-0 z-10 mt-3" : undefined}>
+        {monthNotice}
       </div>
 
       <div className="mt-4" aria-live="polite">
