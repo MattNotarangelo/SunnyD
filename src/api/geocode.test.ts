@@ -112,6 +112,17 @@ describe('parseOpenMeteoResponse', () => {
     expect(results).toEqual([{ label: 'Munich, Bavaria, Germany', lat: 48.14, lon: 11.58 }]);
   });
 
+  it('lists a city-state once', () => {
+    const results = parseOpenMeteoResponse({
+      results: [
+        { name: 'Singapore', country: 'Singapore', latitude: 1.29, longitude: 103.85 },
+        { name: 'Singapore', country: 'Singapore', latitude: 1.37, longitude: 103.8 },
+      ],
+    });
+
+    expect(results).toEqual([{ label: 'Singapore', lat: 1.29, lon: 103.85 }]);
+  });
+
   it('returns empty when there are no results or entries are malformed', () => {
     expect(parseOpenMeteoResponse({ generationtime_ms: 1 })).toEqual([]);
     expect(parseOpenMeteoResponse(null)).toEqual([]);
@@ -132,9 +143,11 @@ describe('searchPlaces', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -160,7 +173,7 @@ describe('searchPlaces', () => {
     fetchMock.mockImplementationOnce(hang).mockResolvedValueOnce(openMeteo());
 
     const search = searchPlaces('Munich', new AbortController().signal);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
 
     expect(await search).toEqual(munich);
   });
@@ -174,6 +187,31 @@ describe('searchPlaces', () => {
 
     await expect(search).rejects.toThrow();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not search when already cancelled', async () => {
+    fetchMock.mockImplementation(async (_url, init) => {
+      init.signal!.throwIfAborted();
+      return openMeteo();
+    });
+
+    await expect(searchPlaces('Munich', AbortSignal.abort())).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks Open-Meteo for names in the browser language', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('ja-JP');
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(openMeteo());
+
+    await searchPlaces('パリ');
+
+    expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('language')).toBe('ja');
+  });
+
+  it('reports the Photon failure when the fallback finds nothing', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(Response.json({}));
+
+    await expect(searchPlaces('Paris France')).rejects.toThrow('Failed to fetch');
   });
 
   it('fails when both services fail', async () => {

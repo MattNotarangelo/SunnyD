@@ -1,7 +1,7 @@
 const PHOTON_ENDPOINT = "https://photon.komoot.io/api/";
 const OPEN_METEO_ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search";
 /** Leaves the fallback most of the search box's own timeout. */
-const PHOTON_TIMEOUT_MS = 2_000;
+const PHOTON_TIMEOUT_MS = 4_000;
 const RESULT_LIMIT = 5;
 
 export interface GeocodeResult {
@@ -60,12 +60,14 @@ export function parseOpenMeteoResponse(data: unknown): GeocodeResult[] {
   const results = (data as { results?: unknown })?.results;
   if (!Array.isArray(results)) return [];
 
-  return parsePhotonResponse({
+  const places = parsePhotonResponse({
     features: results.map((r) => ({
       geometry: { coordinates: [r?.longitude, r?.latitude] },
       properties: { name: r?.name, state: r?.admin1, country: r?.country },
     })),
   });
+  // A city-state is listed as both a city and a country
+  return places.filter((p, i) => places.findIndex((q) => q.label === p.label) === i);
 }
 
 async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
@@ -80,6 +82,7 @@ async function searchPhoton(q: string, signal?: AbortSignal): Promise<GeocodeRes
   // Not AbortSignal.any: older browsers lack it
   const controller = new AbortController();
   const abort = () => controller.abort();
+  if (signal?.aborted) abort();
   signal?.addEventListener("abort", abort);
   const timer = setTimeout(abort, PHOTON_TIMEOUT_MS);
   try {
@@ -103,8 +106,14 @@ export async function searchPlaces(
     return await searchPhoton(q, signal);
   } catch (err) {
     if (signal?.aborted) throw err;
-    const url = `${OPEN_METEO_ENDPOINT}?name=${encodeURIComponent(q)}&count=${RESULT_LIMIT}`;
-    return parseOpenMeteoResponse(await fetchJson(url, signal));
+    console.warn("Photon search failed, trying Open-Meteo", err);
+    // Without a language, only names in Latin script match
+    const language = navigator.language.split("-")[0];
+    const url = `${OPEN_METEO_ENDPOINT}?name=${encodeURIComponent(q)}&count=${RESULT_LIMIT}&language=${language}`;
+    const results = parseOpenMeteoResponse(await fetchJson(url, signal));
+    // Open-Meteo misses much that Photon finds, so nothing here doesn't mean no such place
+    if (!results.length) throw err;
+    return results;
   }
 }
 
