@@ -72,6 +72,12 @@ Download: <https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-lev
 > Copernicus Climate Change Service (C3S) Climate Data Store (CDS).
 > [doi:10.24381/cds.f17050d7](https://doi.org/10.24381/cds.f17050d7)
 
+### Place search
+
+[Photon](https://photon.komoot.io) (OpenStreetMap data), falling back to
+[Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) (GeoNames data,
+CC BY 4.0, free for non-commercial use only) when Photon is unavailable.
+
 ## Setup
 
 ### Prerequisites

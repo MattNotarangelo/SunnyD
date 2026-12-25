@@ -23,7 +23,7 @@ SunnyD estimates how many minutes of midday sun a person needs to synthesise a t
 
 ## Operating Context
 
-- The map is the main surface: pan and zoom to explore, click or tap a point for an estimate with its 12-month chart, search for a place (Photon geocoder), or use geolocation.
+- The map is the main surface: pan and zoom to explore, click or tap a point for an estimate with its 12-month chart, search for a place (Photon geocoder, Open-Meteo as fallback), or use geolocation.
 - A control panel sets month, skin type, exposure preset and colourblind mode. On mobile it becomes a slide-over drawer.
 - The selected point and map viewport can be shared as a link, so visitors often arrive via a shared link.
 - An About modal explains the model, variables, formulas and data sources for anyone who wants to check the maths.

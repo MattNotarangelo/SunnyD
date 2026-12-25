@@ -74,6 +74,8 @@ describe('SearchBox', () => {
   });
 
   it('offers a retry that keeps the query', async () => {
+    // Photon, then the Open-Meteo fallback
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 429 }));
     fetchMock.mockResolvedValueOnce(new Response('', { status: 429 }));
     render(<SearchBox onSelect={() => {}} />);
     type('Paris');

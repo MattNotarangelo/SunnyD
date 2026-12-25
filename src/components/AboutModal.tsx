@@ -135,6 +135,27 @@ export function AboutModal({ onClose, modelVersion }: Props) {
                   doi:10.24381/cds.f17050d7
                 </a>
               </li>
+              <li>
+                <span className="text-ink">Place search:</span>{" "}
+                <a
+                  href="https://photon.komoot.io"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-400/80 hover:text-amber-400 underline"
+                >
+                  Photon
+                </a>{" "}
+                (OpenStreetMap data), or{" "}
+                <a
+                  href="https://open-meteo.com/en/docs/geocoding-api"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-400/80 hover:text-amber-400 underline"
+                >
+                  Open-Meteo
+                </a>{" "}
+                (GeoNames data, CC BY 4.0) when Photon is unavailable.
+              </li>
             </ul>
           </div>
 
