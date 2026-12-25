@@ -128,7 +128,7 @@ export function SearchBox({ onSelect }: Props) {
             {status === "done" && "No places found. Check the spelling, or try a nearby city."}
             {status === "error" && (
               <>
-                Couldn&rsquo;t search for places. Check your connection.{" "}
+                Couldn&rsquo;t search for places. Check your connection, or try just the city name.{" "}
                 {/* Enter in the field does the same, so this stays out of the tab order */}
                 <button
                   type="button"

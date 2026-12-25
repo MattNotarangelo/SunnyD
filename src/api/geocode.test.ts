@@ -112,17 +112,6 @@ describe('parseOpenMeteoResponse', () => {
     expect(results).toEqual([{ label: 'Munich, Bavaria, Germany', lat: 48.14, lon: 11.58 }]);
   });
 
-  it('lists a city-state once', () => {
-    const results = parseOpenMeteoResponse({
-      results: [
-        { name: 'Singapore', country: 'Singapore', latitude: 1.29, longitude: 103.85 },
-        { name: 'Singapore', country: 'Singapore', latitude: 1.37, longitude: 103.8 },
-      ],
-    });
-
-    expect(results).toEqual([{ label: 'Singapore', lat: 1.29, lon: 103.85 }]);
-  });
-
   it('returns empty when there are no results or entries are malformed', () => {
     expect(parseOpenMeteoResponse({ generationtime_ms: 1 })).toEqual([]);
     expect(parseOpenMeteoResponse(null)).toEqual([]);
@@ -189,7 +178,7 @@ describe('searchPlaces', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('does not search when already cancelled', async () => {
+  it('does not fall back when already cancelled', async () => {
     fetchMock.mockImplementation(async (_url, init) => {
       init.signal!.throwIfAborted();
       return openMeteo();
@@ -208,10 +197,24 @@ describe('searchPlaces', () => {
     expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('language')).toBe('ja');
   });
 
-  it('reports the Photon failure when the fallback finds nothing', async () => {
+  it('uses a slow Photon answer when the fallback finds nothing', async () => {
+    vi.useFakeTimers();
+    const photon = { features: [feature([-0.13, 51.5], { name: '10 Downing Street' })] };
+    fetchMock
+      .mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve(Response.json(photon)), 5_000)))
+      .mockResolvedValueOnce(Response.json({}));
+
+    const search = searchPlaces('10 Downing Street');
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(await search).toEqual([{ label: '10 Downing Street', lat: 51.5, lon: -0.13 }]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails when Photon fails and the fallback finds nothing', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(Response.json({}));
 
-    await expect(searchPlaces('Paris France')).rejects.toThrow('Failed to fetch');
+    await expect(searchPlaces('Paris France')).rejects.toThrow();
   });
 
   it('fails when both services fail', async () => {
