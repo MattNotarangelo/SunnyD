@@ -168,8 +168,8 @@ export function AboutModal({ onClose, modelVersion }: Props) {
 
           <p className="text-xs text-ink-muted">
             Questions? Feel free to contact me at{" "}
-            <a href="mailto:matt.notarangelo1@gmail.com" className="text-amber-400/80 hover:text-amber-400 underline">
-              matt.notarangelo1@gmail.com
+            <a href="mailto:amalgamated.logic@gmail.com" className="text-amber-400/80 hover:text-amber-400 underline">
+              amalgamated.logic@gmail.com
             </a>
           </p>
 
