@@ -120,7 +120,7 @@ export function deriveSupplement(monthly: MonthMinutes[]): SupplementResponse {
 }
 
 export interface SunnyMonthsSummary {
-  /** Months where sun alone is enough, e.g. "May–Aug", "Jan–Apr, Sept–Nov" or "the whole year". */
+  /** Months where sun alone is enough, e.g. "May–Aug", "Jan–Apr, Sept–Oct" or "the whole year". */
   label: string;
   /** The month needing the least sun, and how long. */
   best: { month: number; minutes: number };

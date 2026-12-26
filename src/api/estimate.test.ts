@@ -61,8 +61,8 @@ describe('deriveSupplement', () => {
 
   it('names each run of months separately when there are gaps', () => {
     // Nairobi, skin type VI, winter clothing
-    const nairobi = [117, 108, 108, 118, 135, 149, 146, 129, 117, 115, 120, 125];
-    expect(deriveSupplement(profile(nairobi)).label).toBe('May–Aug, Dec');
+    const nairobi = [117, 108, 108, 118, 135, 149, 146, 129, 117, 115, 120.5, 125];
+    expect(deriveSupplement(profile(nairobi)).label).toBe('May–Aug, Nov–Dec');
 
     const crossesYearEnd = [200, 200, 30, 30, 200, 30, 30, 30, 30, 30, 200, 200];
     expect(deriveSupplement(profile(crossesYearEnd)).label).toBe('May, Nov–Feb');
@@ -86,8 +86,8 @@ describe('describeSunnyMonths', () => {
   });
 
   it('names each run of months separately when there are gaps', () => {
-    const nairobi = [117, 108, 108, 118, 135, 149, 146, 129, 117, 115, 120, 125];
-    expect(describeSunnyMonths(profile(nairobi))?.label).toBe('Jan–Apr, Sept–Nov');
+    const nairobi = [117, 108, 108, 118, 135, 149, 146, 129, 117, 115, 120.5, 125];
+    expect(describeSunnyMonths(profile(nairobi))?.label).toBe('Jan–Apr, Sept–Oct');
 
     const crossesYearEnd = [30, 30, 200, 200, 30, 200, 200, 200, 200, 200, 30, 30];
     expect(describeSunnyMonths(profile(crossesYearEnd))?.label).toBe('May, Nov–Feb');
