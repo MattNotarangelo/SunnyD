@@ -59,6 +59,15 @@ describe('deriveSupplement', () => {
     expect(result.label).toBe('Oct–Feb');
   });
 
+  it('names each run of months separately when there are gaps', () => {
+    // Nairobi, skin type VI, winter clothing
+    const nairobi = [117, 108, 108, 118, 135, 149, 146, 129, 117, 115, 120.5, 125];
+    expect(deriveSupplement(profile(nairobi)).label).toBe('May–Aug, Nov–Dec');
+
+    const crossesYearEnd = [200, 200, 30, 30, 200, 30, 30, 30, 30, 30, 200, 200];
+    expect(deriveSupplement(profile(crossesYearEnd)).label).toBe('May, Nov–Feb');
+  });
+
   it('labels all twelve months as the whole year', () => {
     const result = deriveSupplement(profile(Array(12).fill(500)));
 
@@ -74,6 +83,14 @@ describe('describeSunnyMonths', () => {
     const result = describeSunnyMonths(profile(minutes));
 
     expect(result).toEqual({ label: 'Apr–Sept', best: { month: 7, minutes: 35 } });
+  });
+
+  it('names each run of months separately when there are gaps', () => {
+    const nairobi = [117, 108, 108, 118, 135, 149, 146, 129, 117, 115, 120.5, 125];
+    expect(describeSunnyMonths(profile(nairobi))?.label).toBe('Jan–Apr, Sept–Oct');
+
+    const crossesYearEnd = [30, 30, 200, 200, 30, 200, 200, 200, 200, 200, 30, 30];
+    expect(describeSunnyMonths(profile(crossesYearEnd))?.label).toBe('May, Nov–Feb');
   });
 
   it('returns null when no month is enough', () => {

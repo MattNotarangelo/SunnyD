@@ -58,21 +58,17 @@ function formatMonthRange(months: number[]): string | null {
   if (!months.length) return null;
   if (months.length === 12) return "the whole year";
 
+  // Runs may cross the year end, so December counts as the month before January
   const s = new Set(months);
-  let start: number | null = null;
-  for (let m = 1; m <= 12; m++) {
-    if (!s.has(m)) { start = m; break; }
-  }
-  if (start === null) return "the whole year";
-
-  const ordered: number[] = [];
-  for (let i = 0; i < 12; i++) {
-    const m = ((start + i - 1) % 12) + 1;
-    if (s.has(m)) ordered.push(m);
-  }
-  if (!ordered.length) return null;
-  if (ordered.length === 1) return MONTH_ABBR[ordered[0] - 1];
-  return `${MONTH_ABBR[ordered[0] - 1]}\u2013${MONTH_ABBR[ordered[ordered.length - 1] - 1]}`;
+  return months
+    .filter((m) => !s.has(m === 1 ? 12 : m - 1))
+    .map((start) => {
+      let end = start;
+      while (s.has((end % 12) + 1)) end = (end % 12) + 1;
+      const first = MONTH_ABBR[start - 1];
+      return end === start ? first : `${first}\u2013${MONTH_ABBR[end - 1]}`;
+    })
+    .join(", ");
 }
 
 export interface MonthMinutes {
@@ -124,7 +120,7 @@ export function deriveSupplement(monthly: MonthMinutes[]): SupplementResponse {
 }
 
 export interface SunnyMonthsSummary {
-  /** Months where sun alone is enough, e.g. "May–Aug" or "the whole year". */
+  /** Months where sun alone is enough, e.g. "May–Aug", "Jan–Apr, Sept–Oct" or "the whole year". */
   label: string;
   /** The month needing the least sun, and how long. */
   best: { month: number; minutes: number };

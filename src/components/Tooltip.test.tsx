@@ -80,6 +80,21 @@ describe('Tooltip answer colour', () => {
   });
 });
 
+describe('Tooltip year summary', () => {
+  it('lists separate runs of months, keeping each range on one line', async () => {
+    vi.mocked(getMonthlyProfile).mockResolvedValueOnce({
+      monthly: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, minutes: i < 4 || i === 8 ? 60 : 200 })),
+      supplement: { months: [5, 6, 7, 8, 10, 11, 12], label: 'May–Aug, Oct–Dec' },
+    });
+    answerFor(60);
+
+    const advice = await screen.findByText(/Sun alone probably/);
+    expect(advice.textContent).toContain('won’t be enough in May–Aug, Oct–Dec. Consider');
+    expect(screen.getByText(/Sun is enough/).textContent).toContain('Sun is enough in Jan–Apr, Sept · best');
+    expect(screen.getByText('May–Aug').className).toBe('whitespace-nowrap');
+  });
+});
+
 describe('Tooltip recovery', () => {
   it('restarts the year view from a newly picked month, and stops when closed', async () => {
     vi.mocked(getMonthlyProfile).mockClear().mockRejectedValueOnce(new TypeError('Failed to fetch'));

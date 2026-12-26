@@ -1,5 +1,5 @@
 import "@fontsource-variable/bricolage-grotesque/wght.css";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { describeSunnyMonths, getEstimate, getMonthlyProfile, type MonthlyProfileResponse } from "../api/estimate";
 import type { ModelParams } from "../types";
 import { computeMinutes, type VitDResult } from "../model/vitd";
@@ -96,13 +96,23 @@ function toAnswer(result: VitDResult, cover: number): Answer {
   return { achievable: true, minutes: result.minutes };
 }
 
+/** A label like "May–Aug, Dec" that wraps between its ranges, never inside one. */
+function MonthRanges({ label }: { label: string }) {
+  return label.split(", ").map((range, i) => (
+    <Fragment key={range}>
+      {i > 0 && ", "}
+      <span className="whitespace-nowrap">{range}</span>
+    </Fragment>
+  ));
+}
+
 function supplementMessage(label: string) {
   if (label === "the whole year") {
     return "Sun alone probably won’t be enough at any time of year. Consider a vitamin D supplement.";
   }
   return (
     <>
-      Sun alone probably won’t be enough in <span className="whitespace-nowrap">{label}</span>. Consider a
+      Sun alone probably won’t be enough in <MonthRanges label={label} />. Consider a
       vitamin D supplement in those months.
     </>
   );
@@ -379,7 +389,7 @@ export function Tooltip({
           <MonthChart monthly={profile.monthly} currentMonth={month} onSelectMonth={onSelectMonth} />
           {sunny && (
             <p className="mt-3 text-sm leading-snug text-ink">
-              Sun is enough in {sunny.label === "the whole year" ? "every month" : <span className="whitespace-nowrap">{sunny.label}</span>}
+              Sun is enough in {sunny.label === "the whole year" ? "every month" : <MonthRanges label={sunny.label} />}
               <span className="text-ink-muted"> &middot; best {shortDuration(sunny.best.minutes)} in {MONTH_NAMES[sunny.best.month - 1]}</span>
             </p>
           )}
