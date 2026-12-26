@@ -24,4 +24,4 @@ build: build-data
 	npm run build
 
 lint:
-	npx tsc --noEmit
+	npx tsc -b
