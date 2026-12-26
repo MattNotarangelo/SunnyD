@@ -64,6 +64,14 @@ describe('Tooltip answer', () => {
   ])('shows %s minutes as "%s"', (minutes, text) => {
     expect(answerFor(minutes)).toBe(text);
   });
+
+  it.each([
+    [240, true],
+    [241, false],
+  ])('at %s minutes, clear-sky burn note shown: %s', (minutes, shown) => {
+    answerFor(minutes);
+    expect(screen.queryByText('Clear skies · you could burn') !== null).toBe(shown);
+  });
 });
 
 describe('Tooltip answer colour', () => {

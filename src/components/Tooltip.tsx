@@ -320,7 +320,10 @@ export function Tooltip({
         style={{ backgroundColor: `rgb(${answerRgb.slice(0, 3).join(",")})`, color: textColorOn(answerRgb) }}
         aria-live="polite"
       >
-        <p className="text-xs">Midday sun needed</p>
+        <p className="flex justify-between text-xs">
+          Midday sun needed{" "}
+          {answer.achievable && <span>Clear skies &middot; you could burn</span>}
+        </p>
         {answer.achievable ? (
           <>
             <p className="mt-1.5 whitespace-nowrap font-display text-3xl font-semibold leading-tight tracking-tight lining-nums tabular-nums">
