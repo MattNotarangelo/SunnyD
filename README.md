@@ -126,7 +126,7 @@ Output is in `dist/` — deploy the entire directory to any static host
 ### Linting
 
 ```bash
-npx tsc --noEmit   # type check
+npx tsc -b          # type check
 npm run lint        # eslint
 ```
 
