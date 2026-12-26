@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#171717" />
+    <title>Page not found | SunnyD</title>
+    <!-- Served for any missing path, so it stays self-contained. Colours copied from src/index.css and Tailwind's amber. -->
+    <style>
+      body {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 1.5rem;
+        box-sizing: border-box;
+        background: #171717;
+        color: #bdbdbd;
+        font: 1rem/1.5 ui-sans-serif, system-ui, sans-serif;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        color: #ffb900;
+        font-size: 1.5rem;
+      }
+      p {
+        margin: 0.5rem 0 1.5rem;
+      }
+      a {
+        padding: 0.75rem 1rem;
+        border-radius: 0.375rem;
+        background: #fe9a00;
+        color: #171717;
+        font-weight: 500;
+        text-decoration: none;
+      }
+      a:hover {
+        background: #ffb900;
+      }
+      a:focus-visible {
+        outline: 2px solid #ffb900;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Page not found</h1>
+    <p>There is nothing at this address.</p>
+    <a href="/">Go to the SunnyD map</a>
+  </body>
+</html>

@@ -6,3 +6,6 @@
 /data/*.bin
   Content-Encoding: br
   Content-Type: application/octet-stream
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
